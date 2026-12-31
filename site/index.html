@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ymi Studio — VRChatアバターの写真・動画・MMD撮影ツール(Unity)</title>
+<meta name="description" content="Unityエディタの中でVRChatアバターの写真と動画を作る拡張機能。VMDモーション対応、MCPでAIからも操作できます。VCC / ALCOM で導入。">
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#16181d;--muted:#565d6b;--line:#dde0e6;--accent:#1f55c4;--accent-ink:#fff;--wrap:1080px}
+@media (prefers-color-scheme:dark){:root{--bg:#111318;--card:#1a1d24;--ink:#eef0f4;--muted:#a7aebc;--line:#2b303a;--accent:#8fb0ff;--accent-ink:#0d1630}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 system-ui,"Yu Gothic UI","Hiragino Sans",sans-serif}
+.wrap{width:min(var(--wrap),100% - 40px);margin-inline:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-block:18px}
+header b{font-size:18px}
+nav{display:flex;gap:20px;flex-wrap:wrap}
+a{color:var(--accent)}
+nav a{color:var(--ink);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+nav a:hover{text-decoration:underline}
+section{padding-block:56px;border-top:1px solid var(--line)}
+h1{font-size:clamp(30px,4.6vw,50px);line-height:1.25;margin:0 0 16px;text-wrap:balance}
+h2{font-size:clamp(22px,2.6vw,30px);margin:0 0 20px}
+h3{margin:0 0 6px;font-size:17px}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding-block:32px 56px}
+.hero video{width:100%;border-radius:14px;display:block;background:var(--line)}
+.lead{color:var(--muted);font-size:18px;margin:0 0 24px}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:600;border-radius:10px;padding:12px 20px;min-height:48px;border:1px solid var(--accent);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;background:var(--accent);color:var(--accent-ink);transition:transform .15s}
+.btn.alt{background:transparent;color:var(--accent)}
+.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(1px)}
+code,pre{font-family:ui-monospace,Consolas,monospace;font-size:14px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card p{margin:0;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sheet{width:100%;max-width:640px;display:block;margin-inline:auto;border-radius:14px}
+ol,ul{padding-left:1.3em;margin:0}
+footer{border-top:1px solid var(--line);padding-block:28px;color:var(--muted);font-size:14px}
+@media (max-width:820px){.hero,.grid,.two{grid-template-columns:1fr}.hero video{max-width:420px;margin-inline:auto}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <b>Ymi Studio</b>
+  <nav><a href="#install">導入</a><a href="#features">できること</a><a href="#mcp">AI操作</a><a href="#help">困ったとき</a><a href="https://github.com/Yumiiiiiiiiii/YmiStudio">GitHub</a></nav>
+</header>
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <h1>VRChatアバターの写真と動画を、Unityの中で撮る</h1>
+      <p class="lead">ポーズ、表情、照明、背景、MMDモーションまで揃ったエディタ拡張です。撮影には複製を使うので、元のアバターは変わりません。無料・MITライセンス。</p>
+      <div class="actions">
+        <a class="btn" href="vcc://vpm/addRepo?url=https%3A%2F%2Fyumiiiiiiiiii.github.io%2FYmiStudio%2Findex.json">VCCに追加する</a>
+        <button class="btn alt" type="button" data-copy="https://yumiiiiiiiiii.github.io/YmiStudio/index.json">URLをコピーする</button>
+      </div>
+    </div>
+    <video src="media/demo.mp4" poster="media/poster.jpg" autoplay muted loop playsinline controls aria-label="確認用マネキンがMMDモーションで踊る出力動画"></video>
+  </div>
+
+  <section id="install">
+    <h2>導入する</h2>
+    <p>対象は Unity 2022.3 のプロジェクトです。リポジトリURL:</p>
+    <pre>https://yumiiiiiiiiii.github.io/YmiStudio/index.json</pre>
+    <div class="two">
+      <div class="card"><h3>VCC</h3><ol><li>「VCCに追加する」を押す。開かないときは Settings → Packages → Add Repository にURLを貼る</li><li>プロジェクトの Manage Project で Ymi Studio を追加する</li></ol></div>
+      <div class="card"><h3>ALCOM</h3><ol><li>Resources(または Packages)→ Repositories → Add Repository にURLを貼る</li><li>プロジェクトのパッケージ一覧で Ymi Studio を追加する</li></ol></div>
+    </div>
+    <p>公開中の版: <span id="versions">読み込み中</span>。<a href="https://github.com/Yumiiiiiiiiii/YmiStudio/releases">変更点を読む</a></p>
+  </section>
+
+  <section id="features">
+    <h2>できること</h2>
+    <div class="grid">
+      <div class="card"><h3>写真</h3><p>1人・2人のポーズ、表情、構図、照明、背景、小物。透過PNGや高解像度でも書き出せます。</p></div>
+      <div class="card"><h3>動画</h3><p>タイムラインとキーフレーム、カメラワーク、音声。FFmpegがあれば mp4 / webm で出力します。</p></div>
+      <div class="card"><h3>MMD</h3><p>VMD のモーション・表情・カメラ・ライトと VPD を読み込み、Humanoidの体格に合わせて変換します。剛体物理とPMXの表示には対応していません。</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>出力の例</h2>
+    <img class="sheet" src="media/sheet.jpg" width="720" height="900" loading="lazy" alt="MMDモーションの9コマ。確認用マネキンが腕と足を動かし、表情が変わる">
+  </section>
+
+  <section id="mcp">
+    <h2>AIから操作する(MCP)</h2>
+    <p>内蔵のMCPサーバーで、Claude Code や Codex などから撮影を進められます。初期状態は停止していて、このPCからの接続だけを受け付けます。任意のコードやコマンドを実行する機能はありません。</p>
+    <ol>
+      <li>Unityで <code>Tools &gt; Ymi Studio &gt; MCP Settings</code> を開き「開始」を押す</li>
+      <li>表示される設定例を、使うクライアントの設定に追記する</li>
+      <li>「アバターの写真を撮って」のように頼む</li>
+    </ol>
+    <p><a href="https://github.com/Yumiiiiiiiiii/YmiStudio/blob/main/docs/MCP_SETUP.md">設定の手順</a> / <a href="https://github.com/Yumiiiiiiiiii/YmiStudio/blob/main/docs/MCP_SPECIFICATION.md">ツール一覧と仕様</a></p>
+  </section>
+
+  <section id="help">
+    <h2>困ったとき</h2>
+    <div class="two">
+      <div class="card"><h3>アセンブリ重複のエラー</h3><p>旧版の <code>Packages/com.ymi.photo-studio</code> か <code>Assets/YmiPhotoStudio</code> を削除してください。撮影データは残ります。</p></div>
+      <div class="card"><h3>mp4が出力できない</h3><p>FFmpegを入れて、PATHを通してください。連番PNGはFFmpegなしで出力できます。</p></div>
+      <div class="card"><h3>MCPに接続できない</h3><p>サーバーが開始されているか、トークンが一致するか、ポート27680が空いているかを確認してください。</p></div>
+      <div class="card"><h3>そのほか</h3><p><a href="https://github.com/Yumiiiiiiiiii/YmiStudio/blob/main/docs/KNOWN_ISSUES.md">既知の問題</a>を確認し、なければ<a href="https://github.com/Yumiiiiiiiiii/YmiStudio/issues">Issue</a>で知らせてください。</p></div>
+    </div>
+  </section>
+</main>
+<footer class="wrap">画像と動画は、このツールが生成する確認用マネキンと自作モーションで作っています。VRChat社の公式ツールではありません。</footer>
+<script>
+document.querySelector("[data-copy]").addEventListener("click", async e => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "コピーしました"; }
+  catch { b.textContent = "下のURLを選んでコピーしてください"; }
+});
+fetch("index.json").then(r => r.ok ? r.json() : Promise.reject()).then(j => {
+  document.getElementById("versions").textContent = Object.keys(j.packages["com.ymii.ymi-studio"].versions).reverse().join("、");
+}).catch(() => document.getElementById("versions").textContent = "GitHubのReleasesを参照");
+if (matchMedia("(prefers-reduced-motion: reduce)").matches) { const v = document.querySelector("video"); v.removeAttribute("autoplay"); v.pause(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+_verify/
+internal-docs/
+dist/
+__pycache__/
+*.log

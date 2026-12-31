@@ -1,0 +1,26 @@
+{
+  "name": "com.ymii.ymi-studio",
+  "displayName": "Ymi Studio",
+  "version": "0.5.0",
+  "unity": "2022.3",
+  "description": "VRChatアバターを非破壊で撮影・動画制作できるスタジオ。MMDモーション(VMD)再生とMCPサーバーを搭載。",
+  "author": {
+    "name": "Ymii",
+    "email": "77167437+Yumiiiiiiiiii@users.noreply.github.com",
+    "url": "https://github.com/Yumiiiiiiiiii"
+  },
+  "url": "",
+  "license": "MIT",
+  "documentationUrl": "https://github.com/Yumiiiiiiiiii/YmiStudio#readme",
+  "changelogUrl": "https://github.com/Yumiiiiiiiiii/YmiStudio/blob/main/Packages/com.ymii.ymi-studio/CHANGELOG.md",
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  },
+  "vpmDependencies": {},
+  "legacyPackages": [
+    "com.ymi.photo-studio"
+  ],
+  "legacyFolders": {
+    "Assets\\YmiPhotoStudio": ""
+  }
+}

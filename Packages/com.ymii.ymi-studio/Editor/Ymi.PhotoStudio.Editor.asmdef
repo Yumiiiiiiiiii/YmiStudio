@@ -1,0 +1,7 @@
+{
+  "name": "Ymi.PhotoStudio.Editor",
+  "rootNamespace": "Ymi.PhotoStudio",
+  "references": [],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}
