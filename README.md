@@ -7,7 +7,7 @@ A Unity-based photo, video and MMD studio for VRChat avatars with MCP integratio
 - A built-in MCP server (Streamable HTTP, localhost only, off by default) so AI clients can operate the studio
 - Distributed as a VPM package for VCC and ALCOM
 
-![Frames from a test render using the built-in mannequin](site/media/sheet.jpg)
+![Frames from a render made with this tool](site/media/sheet.jpg)
 
 ## Install
 Add this repository to VCC or ALCOM, then add **Ymi Studio** to your project (Unity 2022.3):
@@ -38,4 +38,4 @@ python -m unittest discover -s scripts -p "test_*.py"
 Unity tests are in `Packages/com.ymii.ymi-studio/Tests` (add the package to `testables` in a project's manifest).
 
 ## License
-MIT. No third-party avatars, models, motions, audio or shaders are included. Not affiliated with VRChat.
+MIT for the code. No avatar data, models, motions, audio or third-party shaders are included. The demo video and images under `site/media` show the author's own avatar; they are **not** covered by the MIT license and may not be reused. Not affiliated with VRChat.
