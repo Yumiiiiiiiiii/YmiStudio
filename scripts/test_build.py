@@ -12,6 +12,7 @@ class BuildTests(unittest.TestCase):
         with zipfile.ZipFile(path) as z:
             names = z.namelist()
         self.assertIn("package.json", names)
+        self.assertFalse([n for n in names if n.startswith("Tests")])
         self.assertIn("Editor/Ymi.PhotoStudio.Editor.asmdef", names)
         folder = tempfile.mkdtemp()
         try:

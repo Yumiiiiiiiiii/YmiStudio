@@ -122,6 +122,9 @@ def build(manifest):
     target = os.path.join(dist, name)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         for full, rel in files(PACKAGE):
+            # テストは配らない(テスト機能の無いプロジェクトでコンパイルに失敗しないように)
+            if rel == "Tests.meta" or rel.startswith("Tests/"):
+                continue
             if rel == "package.json":
                 data = (json.dumps(released, ensure_ascii=False, indent=2) + "\n").encode()
             else:

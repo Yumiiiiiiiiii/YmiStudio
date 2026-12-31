@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1
+- 修正: テスト機能(com.unity.test-framework)の無いプロジェクトでコンパイルエラーになる問題。配布物にテストを含めないようにした。0.5.0 は使わないでください。
+
 ## 0.5.0
 Ymi Photo Studio 0.4.0 を「Ymi Studio」として公開する最初の版。
 
