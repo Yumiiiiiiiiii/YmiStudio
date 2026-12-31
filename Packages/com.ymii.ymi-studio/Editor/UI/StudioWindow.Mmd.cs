@@ -172,10 +172,16 @@ namespace Ymi.PhotoStudio
             if (video == null) video = new VideoView(this);
             // 動画は写真のカメラの位置を引き継ぐ。カメラVMDが無いと上半身などの構図で踊りがはみ出すので、
             // 自由カメラでなければ一時的に全身構図にしてから写し取る
-            var framing = camera == null && !State.camera.free ? JsonUtility.ToJson(State.camera) : null;
-            if (framing != null) { Framing.ApplyPreset(State.camera, "full"); session.MarkDirty(); }
-            video.NewFromPhoto();
-            if (framing != null) { State.camera = JsonUtility.FromJson<CameraState>(framing); session.MarkDirty(); }
+            var framing = (camera == null || !mmdCamera.enabled) && !State.camera.free ? JsonUtility.ToJson(State.camera) : null;
+            try
+            {
+                if (framing != null) { Framing.ApplyPreset(State.camera, "full"); session.MarkDirty(); }
+                video.NewFromPhoto();
+            }
+            finally
+            {
+                if (framing != null) { State.camera = JsonUtility.FromJson<CameraState>(framing); session.MarkDirty(); }
+            }
             var p = video.Project.Clone();
             p.title = "MMD";
             p.frames = Mathf.Max(2, Mathf.CeilToInt((float)(seconds * p.Fps)));

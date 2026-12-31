@@ -132,7 +132,7 @@ namespace Ymi.PhotoStudio
             cb.SetViewProjectionMatrices(Camera.worldToCameraMatrix, Camera.projectionMatrix);
             foreach (var renderer in Rigs.SelectMany(r => r.Root.GetComponentsInChildren<Renderer>()))
             {
-                if (!renderer.enabled || !(renderer is SkinnedMeshRenderer || renderer is MeshRenderer)) continue;
+                if (!renderer.enabled || renderer.shadowCastingMode == ShadowCastingMode.ShadowsOnly || !(renderer is SkinnedMeshRenderer || renderer is MeshRenderer)) continue;
                 var materials = renderer.sharedMaterials;
                 for (int i = 0; i < materials.Length; i++)
                 {
@@ -143,7 +143,11 @@ namespace Ymi.PhotoStudio
                     var cutout = m.renderQueue >= (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
                     cb.SetGlobalTexture("_YpsDepthTex", texture != null ? texture : (Texture)Texture2D.whiteTexture);
                     cb.SetGlobalVector("_YpsDepthST", texture != null ? new Vector4(m.mainTextureScale.x, m.mainTextureScale.y, m.mainTextureOffset.x, m.mainTextureOffset.y) : new Vector4(1, 1, 0, 0));
-                    cb.SetGlobalFloat("_YpsDepthCutoff", cutout ? 0.5f : -1f);
+                    // 見えない面(色のアルファ0など)は深度に描かない。切り抜きは材質のしきい値に合わせる
+                    var alpha = cutout && m.HasProperty("_Color") ? m.GetColor("_Color").a : 1f;
+                    var threshold = m.renderQueue < (int)UnityEngine.Rendering.RenderQueue.Transparent && m.HasProperty("_Cutoff") ? m.GetFloat("_Cutoff") : 0.5f;
+                    cb.SetGlobalFloat("_YpsDepthAlpha", alpha);
+                    cb.SetGlobalFloat("_YpsDepthCutoff", cutout ? threshold : -1f);
                     cb.DrawRenderer(renderer, actorDepth, i, 0);
                 }
             }

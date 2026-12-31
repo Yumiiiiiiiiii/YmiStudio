@@ -53,6 +53,29 @@ namespace Ymi.PhotoStudio.Tests
             return (string)result["structuredContent"]["code"];
         }
 
+        static float[] Depth(StudioSession studio)
+        {
+            var target = RenderTexture.GetTemporary(160, 200, 0, RenderTextureFormat.RFloat);
+            var cb = new UnityEngine.Rendering.CommandBuffer();
+            cb.SetRenderTarget(target);
+            cb.ClearRenderTarget(false, true, new Color(1000, 0, 0, 0));
+            typeof(StudioSession).GetMethod("DrawActorDepth", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(studio, new object[] { cb, target });
+            Graphics.ExecuteCommandBuffer(cb);
+            var previous = RenderTexture.active;
+            RenderTexture.active = target;
+            var texture = new Texture2D(160, 200, TextureFormat.RFloat, false);
+            texture.ReadPixels(new Rect(0, 0, 160, 200), 0, 0);
+            var values = texture.GetPixels().Select(c => c.r).ToArray();
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(target);
+            Object.DestroyImmediate(texture);
+            cb.Dispose();
+            return values;
+        }
+
+        static int Changed(float[] a, float[] b) => Enumerable.Range(0, a.Length).Count(i => Mathf.Abs(a[i] - b[i]) > 0.001f);
+
         [Test]
         public void GateRejectsWrongHostOriginTokenAndMethod()
         {
@@ -206,6 +229,27 @@ namespace Ymi.PhotoStudio.Tests
                 Assert.IsTrue(File.Exists((string)photo["path"]));
                 File.Delete((string)photo["path"]);
                 Assert.AreEqual("confirmation_required", Code("video_new"));
+                // 見えない面(色のアルファ0、影だけのメッシュ)は、被写界深度に使う距離へ描かないこと
+                var studio = StudioWindow.Instance(false).Session;
+                var head = studio.Rigs[0].Bone(HumanBodyBones.Head);
+                var ghost = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                var material = new Material(Shader.Find("Standard")) { renderQueue = 3000, color = Color.white };
+                var renderer = ghost.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                ghost.transform.SetParent(head, false);
+                ghost.transform.position = head.position + (studio.Camera.transform.position - head.position) * 0.5f;
+                ghost.transform.rotation = studio.Camera.transform.rotation;
+                renderer.enabled = false;
+                var without = Depth(studio);
+                renderer.enabled = true;
+                Assert.Greater(Changed(without, Depth(studio)), 0, "見える面が距離に描かれていません(テストが効いていません)");
+                material.color = new Color(1, 1, 1, 0);
+                Assert.AreEqual(0, Changed(without, Depth(studio)), "色のアルファ0の面が距離に描かれています");
+                material.color = Color.white;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                Assert.AreEqual(0, Changed(without, Depth(studio)), "影だけのメッシュが距離に描かれています");
+                Object.DestroyImmediate(ghost);
+                Object.DestroyImmediate(material);
                 Ok("video_new", new { seconds = 1, width = 320, height = 320, confirm = true });
                 Ok("timeline_add_keyframe", new { target = "camera0", channel = "focal", seconds = 0.5, value = 70 });
                 Assert.IsNotNull(Ok("timeline_get")["tracks"]);

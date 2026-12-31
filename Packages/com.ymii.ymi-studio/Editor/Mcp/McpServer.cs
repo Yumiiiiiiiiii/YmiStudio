@@ -198,15 +198,18 @@ namespace Ymi.PhotoStudio.Mcp
                 }
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
-                    try { Write(context, Serve(context.Request)); }
+                    try { Write(context, Serve(context)); }
                     catch (Exception e) { Log("server", "request failed: " + e.GetType().Name, true); try { context.Response.Abort(); } catch { } }
                     finally { gate.Release(); }
                 });
             }
         }
 
-        static Reply Serve(HttpListenerRequest request)
+        const int ReadDeadlineMs = 5000;
+
+        static Reply Serve(HttpListenerContext context)
         {
+            var request = context.Request;
             var headers = request.Headers.AllKeys.ToDictionary(k => k, k => request.Headers[k], StringComparer.OrdinalIgnoreCase);
             var denied = Gate(request.HttpMethod, request.Url.AbsolutePath, headers, activePort, requireToken ? token : null);
             // 拒否する場合も本文を読み切ってから返す(読まずに閉じると、応答が届かず切断になることがある)
@@ -214,11 +217,13 @@ namespace Ymi.PhotoStudio.Mcp
             var chunk = new byte[8192];
             var total = 0;
             int read;
-            while (total <= MaxBody * 8 && (read = request.InputStream.Read(chunk, 0, chunk.Length)) > 0)
-            {
-                total += read;
-                if (total <= MaxBody && denied == null) buffer.Write(chunk, 0, read);
-            }
+            // 本文を送り切らない接続が、同時接続の枠を占有し続けないように期限を付ける
+            using (new Timer(_ => { try { context.Response.Abort(); } catch { } }, null, ReadDeadlineMs, Timeout.Infinite))
+                while (total <= MaxBody * 8 && (read = request.InputStream.Read(chunk, 0, chunk.Length)) > 0)
+                {
+                    total += read;
+                    if (total <= MaxBody && denied == null) buffer.Write(chunk, 0, read);
+                }
             if (denied != null) return denied;
             if (total > MaxBody) return new Reply { status = 413, body = Error(null, -32600, "リクエストが大きすぎます。") };
             return Handle(headers, Encoding.UTF8.GetString(buffer.ToArray()), OnMainThread);

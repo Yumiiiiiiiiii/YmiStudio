@@ -17,7 +17,7 @@ Shader "Hidden/YmiPhotoStudio/ActorDepth"
 
             sampler2D _YpsDepthTex;
             float4 _YpsDepthST;
-            float _YpsDepthCutoff;
+            float _YpsDepthCutoff, _YpsDepthAlpha;
 
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float depth : TEXCOORD1; };
 
@@ -32,7 +32,7 @@ Shader "Hidden/YmiPhotoStudio/ActorDepth"
 
             float4 frag(v2f i) : SV_Target
             {
-                clip(tex2D(_YpsDepthTex, i.uv).a - _YpsDepthCutoff);
+                clip(tex2D(_YpsDepthTex, i.uv).a * _YpsDepthAlpha - _YpsDepthCutoff);
                 return i.depth;
             }
             ENDCG
