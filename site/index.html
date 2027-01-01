@@ -23,7 +23,7 @@ h1{font-size:clamp(30px,4.6vw,50px);line-height:1.25;margin:0 0 16px;text-wrap:b
 h2{font-size:clamp(22px,2.6vw,30px);margin:0 0 20px}
 h3{margin:0 0 6px;font-size:17px}
 .hero{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding-block:32px 56px}
-.hero video{width:100%;border-radius:14px;display:block;background:var(--line)}
+.hero video{width:100%;height:auto;aspect-ratio:4/5;border-radius:14px;display:block;background:var(--line)}
 .lead{color:var(--muted);font-size:18px;margin:0 0 24px}
 .actions{display:flex;gap:12px;flex-wrap:wrap}
 .btn{font:inherit;font-weight:600;border-radius:10px;padding:12px 20px;min-height:48px;border:1px solid var(--accent);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;background:var(--accent);color:var(--accent-ink);transition:transform .15s}
@@ -35,16 +35,27 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
 .card p{margin:0;color:var(--muted)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.sheet{width:100%;max-width:640px;display:block;margin-inline:auto;border-radius:14px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.work{display:block;border-radius:14px;overflow:hidden;background:var(--line);cursor:zoom-in}
+.work img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;transition:transform .2s}
+.work:hover img{transform:scale(1.03)}
+.media{position:relative}
+.expand{position:absolute;top:10px;right:10px;font:inherit;font-size:14px;min-height:44px;padding:6px 14px;border-radius:8px;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer}
+.viewer{border:0;padding:0;margin:0;max-width:none;max-height:none;width:100vw;height:100dvh;background:rgba(8,9,12,.96)}
+.viewer[open]{display:grid;grid-template-rows:1fr auto}
+.viewer img{min-width:0;min-height:0;width:100%;height:100%;object-fit:contain;touch-action:pan-y pinch-zoom}
+.viewer div{display:flex;justify-content:center;align-items:center;gap:12px;padding:10px;color:#fff}
+.viewer button{font:inherit;min-width:64px;min-height:48px;border-radius:8px;border:1px solid #fff6;background:transparent;color:#fff;cursor:pointer}
 ol,ul{padding-left:1.3em;margin:0}
 footer{border-top:1px solid var(--line);padding-block:28px;color:var(--muted);font-size:14px}
-@media (max-width:820px){.hero,.grid,.two{grid-template-columns:1fr}.hero video{max-width:420px;margin-inline:auto}}
+@media (max-width:820px){.hero,.grid,.two{grid-template-columns:1fr}.media{width:min(100%,560px);margin-inline:auto}}
+@media (max-width:480px){.wrap{width:calc(100% - 24px)}nav{gap:14px}header{flex-direction:column;align-items:flex-start;gap:4px}.actions .btn{width:100%;justify-content:center}pre{white-space:pre-wrap;word-break:break-all}}
 </style>
 </head>
 <body>
 <header class="wrap">
   <b>Ymi Studio</b>
-  <nav><a href="#install">導入</a><a href="#features">できること</a><a href="#mcp">AI操作</a><a href="#help">困ったとき</a><a href="https://github.com/Yumiiiiiiiiii/YmiStudio">GitHub</a></nav>
+  <nav><a href="#install">導入</a><a href="#works">作例</a><a href="#features">できること</a><a href="#mcp">AI操作</a><a href="#help">困ったとき</a><a href="https://github.com/Yumiiiiiiiiii/YmiStudio">GitHub</a></nav>
 </header>
 <main class="wrap">
   <div class="hero">
@@ -56,7 +67,10 @@ footer{border-top:1px solid var(--line);padding-block:28px;color:var(--muted);fo
         <button class="btn alt" type="button" data-copy="https://yumiiiiiiiiii.github.io/YmiStudio/index.json">URLをコピーする</button>
       </div>
     </div>
-    <video src="media/demo.mp4" poster="media/poster.jpg" autoplay muted loop playsinline controls aria-label="作者のアバターがMMDモーションで動く出力動画"></video>
+    <div class="media">
+      <video src="media/demo.mp4" poster="media/poster.jpg" autoplay muted loop playsinline controls aria-label="作者のアバターが首かしげ・手振り・ピースをする出力動画"></video>
+      <button class="expand" type="button">大きく見る</button>
+    </div>
   </div>
 
   <section id="install">
@@ -79,9 +93,31 @@ footer{border-top:1px solid var(--line);padding-block:28px;color:var(--muted);fo
     </div>
   </section>
 
+  <section id="works">
+    <h2>撮った写真</h2>
+    <div class="gallery">
+      <a class="work" href="media/works/photo1.jpg"><img src="media/works/photo1_480.jpg" srcset="media/works/photo1_480.jpg 480w, media/works/photo1.jpg 960w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="雲の背景で片足に重心を置いて立つ全身写真"></a>
+      <a class="work" href="media/works/photo2.jpg"><img src="media/works/photo2_480.jpg" srcset="media/works/photo2_480.jpg 480w, media/works/photo2.jpg 960w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="ピンクの背景で顔の横にピースをしてウインクする写真"></a>
+      <a class="work" href="media/works/photo3.jpg"><img src="media/works/photo3_480.jpg" srcset="media/works/photo3_480.jpg 480w, media/works/photo3.jpg 960w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="灰色の背景で頬に手を添えるバストアップ"></a>
+      <a class="work" href="media/works/photo4.jpg"><img src="media/works/photo4_480.jpg" srcset="media/works/photo4_480.jpg 480w, media/works/photo4.jpg 960w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="青空の下で自撮りをしながらピースする写真"></a>
+      <a class="work" href="media/works/photo5.jpg"><img src="media/works/photo5_480.jpg" srcset="media/works/photo5_480.jpg 480w, media/works/photo5.jpg 960w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="ぬいぐるみの部屋で椅子に座る全身写真"></a>
+      <a class="work" href="media/works/photo6.jpg"><img src="media/works/photo6_480.jpg" srcset="media/works/photo6_480.jpg 480w, media/works/photo6.jpg 960w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="星空の背景で首をかしげるバストアップ"></a>
+    </div>
+  </section>
+
   <section>
-    <h2>出力の例</h2>
-    <img class="sheet" src="media/sheet.jpg" width="720" height="900" loading="lazy" alt="出力動画の9コマ。作者のアバターが体をゆらし、手を振り、表情が変わる">
+    <h2>出力動画のコマ</h2>
+    <div class="gallery">
+      <a class="work" href="media/works/frame1.jpg"><img src="media/works/frame1_480.jpg" srcset="media/works/frame1_480.jpg 480w, media/works/frame1.jpg 720w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="出力動画のコマ 1"></a>
+      <a class="work" href="media/works/frame2.jpg"><img src="media/works/frame2_480.jpg" srcset="media/works/frame2_480.jpg 480w, media/works/frame2.jpg 720w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="出力動画のコマ 2"></a>
+      <a class="work" href="media/works/frame3.jpg"><img src="media/works/frame3_480.jpg" srcset="media/works/frame3_480.jpg 480w, media/works/frame3.jpg 720w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="出力動画のコマ 3"></a>
+      <a class="work" href="media/works/frame4.jpg"><img src="media/works/frame4_480.jpg" srcset="media/works/frame4_480.jpg 480w, media/works/frame4.jpg 720w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="出力動画のコマ 4"></a>
+      <a class="work" href="media/works/frame5.jpg"><img src="media/works/frame5_480.jpg" srcset="media/works/frame5_480.jpg 480w, media/works/frame5.jpg 720w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="出力動画のコマ 5"></a>
+      <a class="work" href="media/works/frame6.jpg"><img src="media/works/frame6_480.jpg" srcset="media/works/frame6_480.jpg 480w, media/works/frame6.jpg 720w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="出力動画のコマ 6"></a>
+      <a class="work" href="media/works/frame7.jpg"><img src="media/works/frame7_480.jpg" srcset="media/works/frame7_480.jpg 480w, media/works/frame7.jpg 720w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="出力動画のコマ 7"></a>
+      <a class="work" href="media/works/frame8.jpg"><img src="media/works/frame8_480.jpg" srcset="media/works/frame8_480.jpg 480w, media/works/frame8.jpg 720w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="出力動画のコマ 8"></a>
+      <a class="work" href="media/works/frame9.jpg"><img src="media/works/frame9_480.jpg" srcset="media/works/frame9_480.jpg 480w, media/works/frame9.jpg 720w" sizes="(max-width:560px) 100vw, (max-width:900px) 50vw, 360px" width="480" height="600" loading="lazy" alt="出力動画のコマ 9"></a>
+    </div>
   </section>
 
   <section id="mcp">
@@ -106,7 +142,34 @@ footer{border-top:1px solid var(--line);padding-block:28px;color:var(--muted);fo
   </section>
 </main>
 <footer class="wrap">画像と動画は、作者のアバターと自作モーションをこのツールで撮影したものです。MITライセンスの対象外で、転載や再利用はできません。VRChat社の公式ツールではありません。</footer>
+<dialog class="viewer" aria-label="写真の拡大表示">
+  <img alt="">
+  <div><button type="button" data-step="-1">前へ</button><span></span><button type="button" data-step="1">次へ</button><button type="button" data-close>閉じる</button></div>
+</dialog>
 <script>
+const viewer = document.querySelector(".viewer"), big = viewer.querySelector("img"), works = [...document.querySelectorAll(".work")];
+let index = 0, startX = null;
+const show = i => {
+  index = (i + works.length) % works.length;
+  big.src = works[index].href; big.alt = works[index].querySelector("img").alt;
+  viewer.querySelector("span").textContent = `${index + 1} / ${works.length}`;
+};
+works.forEach((a, i) => a.addEventListener("click", e => {
+  if (!viewer.showModal || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); show(i); viewer.showModal();
+}));
+viewer.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (b?.dataset.step) show(index + Number(b.dataset.step));
+  else if (b || e.target === viewer) viewer.close();
+});
+viewer.addEventListener("keydown", e => { if (e.key === "ArrowLeft") show(index - 1); if (e.key === "ArrowRight") show(index + 1); });
+viewer.addEventListener("close", () => works[index].focus());
+big.addEventListener("pointerdown", e => startX = e.isPrimary === false ? null : e.clientX);   // 2本指の操作は切り替えない
+big.addEventListener("pointerup", e => { if (startX !== null && Math.abs(e.clientX - startX) > 50) show(index + (e.clientX < startX ? 1 : -1)); startX = null; });
+big.addEventListener("pointercancel", () => startX = null);
+const expand = document.querySelector(".expand");
+expand.addEventListener("click", () => { const v = document.querySelector("video"); (v.requestFullscreen || v.webkitEnterFullscreen)?.call(v); });
 document.querySelector("[data-copy]").addEventListener("click", async e => {
   const b = e.currentTarget;
   try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "コピーしました"; }
