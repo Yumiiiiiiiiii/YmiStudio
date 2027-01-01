@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0(未リリース)
+## 0.6.0
 
 - MCP: 別のパッケージがツールを登録する `McpExtensions`(登録・解除・重複の拒否・版の確認)を追加。
 - MMD Native: PMX/PMDをアバターを介さず表示・再生する窓と MCP `mmd_native_capture` を追加。剛体・Joint の物理は独自実装(Bullet は不使用。MMD と同じ動きではない)。物理モード6種
