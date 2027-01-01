@@ -1,5 +1,9 @@
 # 引き継ぎ
 
+## 公開の状況(2027-01-02)
+- Studio 0.6.0 と Hair Fitter 0.2.1 を公開済み。下の「未コミット・未公開」の記述は当時のもの。
+- 所有者の方針: 完成した変更は、基本的に Release と VPM 一覧の更新まで行う。
+
 ## MMD Native の表示(2027-01-01)
 
 - 追加: `Editor/MMD/MmdViewer.cs` `MmdImage.cs`、`Editor/Shaders/MmdModel.shader` `MmdEdge.shader`、`Editor/UI/MmdNativeWindow.cs`、`Tests/Editor/MmdNativeTests.cs`。利用者プロジェクトの埋め込みコピーにも反映済み。

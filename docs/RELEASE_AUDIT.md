@@ -9,4 +9,4 @@
 `audit_assets.py`(許可リスト、アーカイブの中、ステージ内容)、`audit_git_history.py`、`check_asset_provenance.py`(`--local` で手元の素材と照合。CI では使わない)、
 `verify_release_contents.py`。CI は全ブランチで前の3つを、Release の手順は公開前に3つと公開後の `verify_release_contents.py` を実行する。ZIP は Git が扱うファイルだけから作り、作った後に再検査する。
 テキストに数値を書き写した内容や、作り直した素材は、この検査では分からない。ステージ内容の検査は手動(自動の hook は無い)。
-この追加は未コミット。
+2027-01-02 に Studio 0.6.0 と Hair Fitter 0.2.1 を公開。公開後、一覧の6版の SHA-256 と、Release の添付12個の検査で問題 0。
