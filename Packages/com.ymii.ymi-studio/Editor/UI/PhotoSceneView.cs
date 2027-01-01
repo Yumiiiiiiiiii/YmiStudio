@@ -543,11 +543,11 @@ namespace Ymi.PhotoStudio
             Studio.DuplicateFirstActor();
         }
 
-        [Shortcut("Ymi Photo Studio/Scene Undo", typeof(PhotoSceneView), KeyCode.Z, ShortcutModifiers.Action)]
+        [Shortcut("Ymi Studio/Scene Undo", typeof(PhotoSceneView), KeyCode.Z, ShortcutModifiers.Action)]
         static void UndoShortcut(ShortcutArguments a) => (a.context as PhotoSceneView)?.Studio.Undo();
-        [Shortcut("Ymi Photo Studio/Scene Redo", typeof(PhotoSceneView), KeyCode.Y, ShortcutModifiers.Action)]
+        [Shortcut("Ymi Studio/Scene Redo", typeof(PhotoSceneView), KeyCode.Y, ShortcutModifiers.Action)]
         static void RedoShortcut(ShortcutArguments a) => (a.context as PhotoSceneView)?.Studio.Redo();
-        [Shortcut("Ymi Photo Studio/Scene Shoot", typeof(PhotoSceneView), KeyCode.F12)]
+        [Shortcut("Ymi Studio/Scene Shoot", typeof(PhotoSceneView), KeyCode.F12)]
         static void ShootShortcut(ShortcutArguments a) => (a.context as PhotoSceneView)?.Studio.Shoot();
 
         // ---------------- 画面上のボタンと撮影プレビュー ----------------

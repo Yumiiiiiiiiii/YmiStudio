@@ -118,6 +118,7 @@ namespace Ymi.PhotoStudio
     {
         public bool enabled = true;
         public float yaw;        // 0 = カメラ側正面、+はアバターの右側
+        public bool world;       // true なら yaw はワールド基準(VMDのライト)。カメラが回っても向きを変えない
         public float pitch = 30f;
         public float intensity = 1f;
         public Color color = Color.white;

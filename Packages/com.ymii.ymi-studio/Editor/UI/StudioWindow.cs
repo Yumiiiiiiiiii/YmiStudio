@@ -149,6 +149,7 @@ namespace Ymi.PhotoStudio
             bar.Add(secondField);
             secondary.Add(secondField);
 
+            secondary.Add(Controls.Button(bar, "MA反映", BakeAvatar, "Modular Avatar をビルドで反映した複製を作り、1人目を差し替えます(元のアバターは変わりません)"));
             Controls.Button(bar, "動画", () => SetVideoMode(true), "今の状態から動画を作る(写真の設定は残ります)");
             secondary.Add(Controls.Button(bar, "保存", SaveProjectDialog, "撮影セットをプロジェクトファイルに保存 (Ctrl+S)"));
             secondary.Add(Controls.Button(bar, "読込", LoadProjectDialog, "撮影セットを読み込む"));
@@ -531,6 +532,25 @@ namespace Ymi.PhotoStudio
 
         [SerializeField] List<GameObject> lookOwners = new List<GameObject>();
 
+        void BakeAvatar()
+        {
+            var source = avatars.Count > 0 ? avatars[0] : null;
+            if (source == null) { SetStatus("先にアバターを選んでください。"); return; }
+            if (!AvatarBake.Needed(source)) { SetStatus("このアバターには、反映が必要な MA の部品はありません。"); return; }
+            try
+            {
+                var baked = AvatarBake.Bake(source);
+                avatarField?.SetValueWithoutNotify(baked);
+                SetAvatar(0, baked);
+                SetStatus("MA を反映した複製を作りました: " + baked.name);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                SetStatus("MA の反映に失敗しました: " + (e.InnerException ?? e).Message);
+            }
+        }
+
         public void SetAvatar(int index, GameObject go)
         {
             if (go != null)
@@ -670,13 +690,13 @@ namespace Ymi.PhotoStudio
         public void Prepare() => EnsureRig();
         public void Rebuild() => RebuildDetail();
 
-        [Shortcut("Ymi Photo Studio/Undo", typeof(StudioWindow), KeyCode.Z, ShortcutModifiers.Action)]
+        [Shortcut("Ymi Studio/Undo", typeof(StudioWindow), KeyCode.Z, ShortcutModifiers.Action)]
         static void UndoShortcut(ShortcutArguments a) { var w = a.context as StudioWindow; if (w == null) return; if (w.videoMode) w.video?.Undo(); else w.Undo(); }
-        [Shortcut("Ymi Photo Studio/Redo", typeof(StudioWindow), KeyCode.Y, ShortcutModifiers.Action)]
+        [Shortcut("Ymi Studio/Redo", typeof(StudioWindow), KeyCode.Y, ShortcutModifiers.Action)]
         static void RedoShortcut(ShortcutArguments a) { var w = a.context as StudioWindow; if (w == null) return; if (w.videoMode) w.video?.Redo(); else w.Redo(); }
-        [Shortcut("Ymi Photo Studio/Save", typeof(StudioWindow), KeyCode.S, ShortcutModifiers.Action)]
+        [Shortcut("Ymi Studio/Save", typeof(StudioWindow), KeyCode.S, ShortcutModifiers.Action)]
         static void SaveShortcut(ShortcutArguments a) { var w = a.context as StudioWindow; if (w == null) return; if (w.videoMode) w.video?.Save(); else w.SaveProjectDialog(); }
-        [Shortcut("Ymi Photo Studio/Shoot", typeof(StudioWindow), KeyCode.F12)]
+        [Shortcut("Ymi Studio/Shoot", typeof(StudioWindow), KeyCode.F12)]
         static void ShootShortcut(ShortcutArguments a) => (a.context as StudioWindow)?.Shoot();
 
         // ---------------- プロジェクト保存 ----------------
@@ -708,7 +728,7 @@ namespace Ymi.PhotoStudio
         {
             ProjectFile file = null;
             try { file = JsonUtility.FromJson<ProjectFile>(File.ReadAllText(path)); }
-            catch (Exception e) { Debug.LogWarning("[Ymi Photo Studio] " + e.Message); }
+            catch (Exception e) { Debug.LogWarning("[Ymi Studio] " + e.Message); }
             if (file?.state == null || file.state.actors.Count == 0) { SetStatus("読み込めないファイルです。"); return false; }
 
             var found = new List<GameObject>();

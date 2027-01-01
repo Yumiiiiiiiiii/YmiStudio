@@ -1,22 +1,32 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
 namespace Ymi.PhotoStudio.Mmd
 {
+    /// <summary>変形の途中(物理後ボーンの前)で、ボーンの姿勢を外から決める。</summary>
+    public interface IBoneDriver
+    {
+        /// <summary>set(ボーン, 基準姿勢からの回転, 位置)。位置が null なら親から決まる位置のまま。親を先に渡すこと。</summary>
+        void Drive(MmdPose pose, Action<int, Quaternion, Vector3?> set);
+    }
+
     /// <summary>
-    /// PMX の設定(変形階層・付与・IK)に従う評価。公開されている互換実装 saba の手順に合わせている。
-    /// MMD 本体との一致は未確認。物理演算は行わないので「物理後変形」は順番だけを反映する。
+    /// PMX の設定(変形階層・付与・IK)に従う評価。PMX の各項目の意味と一般的な幾何学から書いている。
+    /// IK は、ひざ型(1軸の関節＋自由な関節)は余弦定理で直接解き、それ以外は CCD で解く。
+    /// 以前の版は公開実装 saba の手順に合わせていた(作者は MIT の実装を読んだことがある)。MMD 本体との一致は未確認。
     /// </summary>
     public sealed partial class MmdPose
     {
-        void EvaluateModel(Vector3[] animPosition, Quaternion[] animRotation, System.Func<int, bool> ikEnabled)
+        void EvaluateModel(Vector3[] animPosition, Quaternion[] animRotation, Func<int, bool> ikEnabled, IBoneDriver driver = null)
         {
             var bones = skeleton.bones;
             var n = bones.Count;
-            var ik = Enumerable.Repeat(Quaternion.identity, n).ToArray();
-            var append = Enumerable.Repeat(Quaternion.identity, n).ToArray();
-            var appendMove = new Vector3[n];
+            var solved = Enumerable.Repeat(Quaternion.identity, n).ToArray();   // IK が加える回転
+            var granted = Enumerable.Repeat(Quaternion.identity, n).ToArray();  // 付与された回転
+            var grantedMove = new Vector3[n];
+            var driven = new (bool on, Quaternion local, Vector3? move)[n];
 
             var children = new List<int>[n];
             for (int i = 0; i < n; i++) children[i] = new List<int>();
@@ -24,115 +34,157 @@ namespace Ymi.PhotoStudio.Mmd
             for (int i = 0; i < n; i++)
                 if (bones[i].parent >= 0) children[bones[i].parent].Add(i); else roots.Add(i);
 
-            void Update(int i)
+            Quaternion Local(int i) => driven[i].on ? driven[i].local : solved[i] * animRotation[i] * granted[i];
+
+            void Refresh(int i)
             {
                 var b = bones[i];
-                var local = ik[i] * animRotation[i] * append[i];
-                var move = animPosition[i] + appendMove[i];
-                if (b.parent >= 0)
-                {
-                    rotation[i] = rotation[b.parent] * local;
-                    position[i] = position[b.parent] + rotation[b.parent] * (b.rest - bones[b.parent].rest + move);
-                }
-                else
-                {
-                    rotation[i] = local;
-                    position[i] = b.rest + move;
-                }
-                foreach (var c in children[i]) Update(c);
+                var p = b.parent;
+                var parentTurn = p >= 0 ? rotation[p] : Quaternion.identity;
+                var from = p >= 0 ? position[p] : Vector3.zero;
+                var offset = (p >= 0 ? b.rest - bones[p].rest : b.rest) + animPosition[i] + grantedMove[i];
+                rotation[i] = parentTurn * Local(i);
+                position[i] = driven[i].on && driven[i].move.HasValue ? driven[i].move.Value : from + parentTurn * offset;
+                foreach (var c in children[i]) Refresh(c);
             }
-            foreach (var r in roots) Update(r);
 
-            // OrderBy は安定なので、同じ階層では番号順のまま
-            foreach (var i in Enumerable.Range(0, n).OrderBy(i => bones[i].afterPhysics).ThenBy(i => bones[i].layer))
+            void Apply(int i)
             {
                 var b = bones[i];
                 if (b.append >= 0 && (b.appendRotate || b.appendMove))
                 {
+                    // 付与元がさらに付与を受けている場合は、その結果を受け継ぐ(ローカル付与を除く)
                     var s = b.append;
-                    var chained = !b.localAppend && bones[s].append >= 0;
+                    var inherits = !b.localAppend && bones[s].append >= 0;
                     if (b.appendRotate)
-                        append[i] = Quaternion.SlerpUnclamped(Quaternion.identity, ik[s] * (chained && bones[s].appendRotate ? append[s] : animRotation[s]), b.appendRatio);
+                    {
+                        var source = driven[s].on ? driven[s].local
+                            : solved[s] * (inherits && bones[s].appendRotate ? granted[s] : animRotation[s]);
+                        granted[i] = Quaternion.SlerpUnclamped(Quaternion.identity, source, b.appendRatio);
+                    }
                     if (b.appendMove)
-                        appendMove[i] = (chained && bones[s].appendMove ? appendMove[s] : animPosition[s]) * b.appendRatio;
-                    Update(i);
+                        grantedMove[i] = (inherits && bones[s].appendMove ? grantedMove[s] : animPosition[s]) * b.appendRatio;
+                    Refresh(i);
                 }
-                if (b.ik != null && ikEnabled(i)) Solve(i, b.ik, ik, animRotation, append, Update);
+                if (b.ik == null || !ikEnabled(i)) return;
+
+                // IK の目標回転を作る: ここで local を回し、solved に差分として残す
+                void Turn(int bone, Quaternion local)
+                {
+                    solved[bone] = local * Quaternion.Inverse(animRotation[bone] * granted[bone]);
+                    Refresh(bone);
+                }
+                foreach (var link in b.ik.links) solved[link.bone] = Quaternion.identity;
+                Refresh(b.ik.links[b.ik.links.Length - 1].bone);
+                if (!SolveHinge(i, b.ik, Turn)) SolveChain(i, b.ik, Local, Turn);
             }
+
+            void Run(bool after)
+            {
+                // OrderBy は安定なので、同じ階層では番号順のまま
+                foreach (var i in Enumerable.Range(0, n).Where(i => bones[i].afterPhysics == after).OrderBy(i => bones[i].layer)) Apply(i);
+            }
+
+            foreach (var r in roots) Refresh(r);
+            Run(false);
+            driver?.Drive(this, (bone, turn, place) =>
+            {
+                var p = bones[bone].parent;
+                driven[bone] = (true, (p >= 0 ? Quaternion.Inverse(rotation[p]) : Quaternion.identity) * turn, place);
+                Refresh(bone);
+            });
+            Run(true);
         }
 
-        void Solve(int goal, MmdSkeleton.Ik chain, Quaternion[] ik, Quaternion[] anim, Quaternion[] append, System.Action<int> update)
+        static int SingleAxis(MmdSkeleton.Link link)
         {
-            var effector = chain.target;
-            var best = float.MaxValue;
-            var saved = new Quaternion[chain.links.Length];
-            for (int k = 0; k < chain.links.Length; k++) { ik[chain.links[k].bone] = Quaternion.identity; saved[k] = Quaternion.identity; }
-            foreach (var link in chain.links.Reverse()) update(link.bone);
+            var axis = -1;
+            for (int a = 0; a < 3; a++)
+                if (link.min[a] != 0 || link.max[a] != 0) { if (axis >= 0) return -1; axis = a; }
+            return axis;
+        }
 
-            for (int iteration = 0; iteration < chain.iterations; iteration++)
+        /// <summary>
+        /// ひざ型: 先端の関節は1軸で曲がり、根元は自由。根元から目標までの距離になる曲げ角を余弦定理で求め、
+        /// 次に根元を回して先端を目標の方向へ向ける。根元のねじりはモーションのまま残る。
+        /// </summary>
+        bool SolveHinge(int goal, MmdSkeleton.Ik chain, Action<int, Quaternion> turn)
+        {
+            if (chain.links.Length != 2) return false;
+            var knee = chain.links[0];
+            var root = chain.links[1];
+            var index = knee.limited ? SingleAxis(knee) : -1;
+            if (index < 0 || root.limited || skeleton.bones[knee.bone].parent != root.bone) return false;
+            var axis = Vector3.zero;
+            axis[index] = 1;
+
+            turn(knee.bone, Quaternion.identity);
+            var upper = Quaternion.Inverse(rotation[root.bone]) * (position[knee.bone] - position[root.bone]);
+            var lower = Quaternion.Inverse(rotation[knee.bone]) * (position[chain.target] - position[knee.bone]);
+            var reach = Vector3.Distance(position[goal], position[root.bone]);
+
+            // |upper + R(θ)·lower|² = reach² を解く。upper·R(θ)lower = fixed + p cosθ + q sinθ
+            var along = Vector3.Dot(upper, axis) * Vector3.Dot(lower, axis);
+            var p = Vector3.Dot(upper, lower) - along;
+            var q = Vector3.Dot(upper, Vector3.Cross(axis, lower));
+            var size = Mathf.Sqrt(p * p + q * q);
+            if (size < 1e-8f) return false;
+            var wanted = (reach * reach - upper.sqrMagnitude - lower.sqrMagnitude) * 0.5f;
+            var middle = Mathf.Atan2(q, p);
+            var spread = Mathf.Acos(Mathf.Clamp((wanted - along) / size, -1, 1));
+
+            float lo = knee.min[index], hi = knee.max[index];
+            float Outside(float a) => Mathf.Max(lo - a, a - hi, 0);
+            float Wrap(float a) => Mathf.Repeat(a + Mathf.PI, 2 * Mathf.PI) - Mathf.PI;
+            float a1 = Wrap(middle + spread), a2 = Wrap(middle - spread), centre = (lo + hi) * 0.5f;
+            // 制限の内側にある解を使う。両方とも内側なら、制限の中央に近いほう
+            var difference = Outside(a1) - Outside(a2);
+            var angle = Mathf.Abs(difference) > 1e-5f ? (difference < 0 ? a1 : a2)
+                : Mathf.Abs(a1 - centre) <= Mathf.Abs(a2 - centre) ? a1 : a2;
+            turn(knee.bone, Quaternion.AngleAxis(Mathf.Clamp(angle, lo, hi) * Mathf.Rad2Deg, axis));
+
+            var aim = Quaternion.FromToRotation(position[chain.target] - position[root.bone], position[goal] - position[root.bone]);
+            var parent = skeleton.bones[root.bone].parent;
+            var parentTurn = parent >= 0 ? rotation[parent] : Quaternion.identity;
+            turn(root.bone, Quaternion.Inverse(parentTurn) * aim * rotation[root.bone]);
+            return true;
+        }
+
+        /// <summary>CCD: 関節を先端側から順に、先端が目標の方向を向くように少しずつ回す。</summary>
+        void SolveChain(int goal, MmdSkeleton.Ik chain, Func<int, Quaternion> local, Action<int, Quaternion> turn)
+        {
+            for (int pass = 0; pass < chain.iterations; pass++)
             {
+                if ((position[goal] - position[chain.target]).sqrMagnitude < 1e-6f) return;
                 foreach (var link in chain.links)
                 {
                     var i = link.bone;
-                    if (i == effector) continue;
-                    var inverse = Quaternion.Inverse(rotation[i]);
-                    var from = (inverse * (position[effector] - position[i])).normalized;
-                    var to = (inverse * (position[goal] - position[i])).normalized;
-                    var angle = Mathf.Acos(Mathf.Clamp(Vector3.Dot(from, to), -1, 1));
-                    if (angle < 1e-5f) continue;
-                    angle = Mathf.Min(angle, chain.limit);
-                    var axis = Vector3.Cross(from, to);
-                    // 真っ直ぐで回す向きが決まらないときは、曲げられる軸を使う
-                    if (axis.sqrMagnitude < 1e-12f) axis = Vector3.right;
-                    var total = ik[i] * anim[i] * append[i] * Quaternion.AngleAxis(angle * Mathf.Rad2Deg, axis.normalized);
-                    if (link.limited) total = Limit(link, total, ik[i] * anim[i] * append[i], angle, axis, iteration < chain.iterations / 2);
-                    ik[i] = total * Quaternion.Inverse(anim[i] * append[i]);
-                    update(i);
-                }
-                var distance = (position[goal] - position[effector]).sqrMagnitude;
-                if (distance < best)
-                {
-                    best = distance;
-                    for (int k = 0; k < saved.Length; k++) saved[k] = ik[chain.links[k].bone];
-                }
-                else
-                {
-                    for (int k = 0; k < saved.Length; k++) ik[chain.links[k].bone] = saved[k];
-                    foreach (var link in chain.links.Reverse()) update(link.bone);
-                    break;
+                    if (i == chain.target) continue;
+                    var aim = Quaternion.FromToRotation(position[chain.target] - position[i], position[goal] - position[i]);
+                    aim = Quaternion.RotateTowards(Quaternion.identity, aim, chain.limit * Mathf.Rad2Deg);
+                    var parent = skeleton.bones[i].parent;
+                    var parentTurn = parent >= 0 ? rotation[parent] : Quaternion.identity;
+                    var next = Quaternion.Inverse(parentTurn) * aim * rotation[i];
+                    turn(i, link.limited ? Within(link, next) : next);
                 }
             }
         }
 
-        /// <summary>角度制限。制限は MMD の座標のまま(ラジアン)。1軸だけの関節(ひざ)は、その軸の回転として扱う。</summary>
-        static Quaternion Limit(MmdSkeleton.Link link, Quaternion total, Quaternion before, float step, Vector3 stepAxis, bool reflect)
+        /// <summary>回転を各軸の制限(ラジアン、MMD の座標)の中に収める。1軸の関節は、その軸まわりの成分だけを残す。</summary>
+        static Quaternion Within(MmdSkeleton.Link link, Quaternion q)
         {
-            var free = -1;
-            var count = 0;
-            for (int a = 0; a < 3; a++) if (link.min[a] != 0 || link.max[a] != 0) { free = a; count++; }
-            if (count == 0) return Quaternion.identity;
-            if (count == 1)
+            var index = SingleAxis(link);
+            if (index >= 0)
             {
+                if (q.w < 0) q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
                 var axis = Vector3.zero;
-                axis[free] = 1;
-                var current = 2 * Mathf.Atan2(Vector3.Dot(new Vector3(before.x, before.y, before.z), axis), before.w);
-                if (current > Mathf.PI) current -= 2 * Mathf.PI;
-                if (current < -Mathf.PI) current += 2 * Mathf.PI;
-                var next = current + (Vector3.Dot(stepAxis, axis) < 0 ? -step : step);
-                // 反復の前半は、制限の反対側へ向かった分を折り返して曲がる向きを見つける
-                if (reflect && (next < link.min[free] || next > link.max[free]) && -next >= link.min[free] && -next <= link.max[free]) next = -next;
-                return Quaternion.AngleAxis(Mathf.Clamp(next, link.min[free], link.max[free]) * Mathf.Rad2Deg, axis);
+                axis[index] = 1;
+                var twist = 2 * Mathf.Atan2(index == 0 ? q.x : index == 1 ? q.y : q.z, q.w);
+                return Quaternion.AngleAxis(Mathf.Clamp(twist, link.min[index], link.max[index]) * Mathf.Rad2Deg, axis);
             }
-            // R = Rx * Ry * Rz として分解する
-            var m = Matrix4x4.Rotate(total);
-            var y = Mathf.Asin(Mathf.Clamp(m.m02, -1, 1));
-            var x = Mathf.Atan2(-m.m12, m.m22);
-            var z = Mathf.Atan2(-m.m01, m.m00);
-            x = Mathf.Clamp(x, link.min.x, link.max.x);
-            y = Mathf.Clamp(y, link.min.y, link.max.y);
-            z = Mathf.Clamp(z, link.min.z, link.max.z);
-            return Quaternion.AngleAxis(x * Mathf.Rad2Deg, Vector3.right) * Quaternion.AngleAxis(y * Mathf.Rad2Deg, Vector3.up)
-                * Quaternion.AngleAxis(z * Mathf.Rad2Deg, Vector3.forward);
+            var e = q.eulerAngles;
+            for (int a = 0; a < 3; a++) e[a] = Mathf.Clamp(Mathf.DeltaAngle(0, e[a]), link.min[a] * Mathf.Rad2Deg, link.max[a] * Mathf.Rad2Deg);
+            return Quaternion.Euler(e);
         }
     }
 }

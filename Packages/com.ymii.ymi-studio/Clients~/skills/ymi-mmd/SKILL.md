@@ -18,4 +18,4 @@ description: Ymi Studio MCP で MMD のモーション(VMD/VPD)、カメラ、�
 5. カメラが合わなければ `mmd_camera_settings`(`height` `distance` `fov`)。元の VMD は変わらない。
 6. `mmd_build_video confirm=true`(今の動画は置き換わる)→ `video_frame sheet=12` → `render_start` → `render_get_status`。
 
-対応していないもの: MMD の剛体物理、PMX モデルの表示(読み取りと情報表示のみ)。自動調整で直らない貫通は、そのまま報告する。
+PMX/PMD の直接表示は `mmd_native_capture`(物理は独自実装で、MMD と同じ動きではない)。アバターに適用する経路は MMD の物理を使わない。自動調整で直らない貫通は、そのまま報告する。

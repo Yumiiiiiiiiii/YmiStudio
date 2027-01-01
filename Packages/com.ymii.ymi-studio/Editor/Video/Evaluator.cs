@@ -127,6 +127,15 @@ namespace Ymi.PhotoStudio
                 }
             }
 
+            if (!string.IsNullOrEmpty(p.mmdLight))
+            {
+                var motion = Mmd.MmdLibrary.TryLoad(p.mmdLight);
+                var at = (float)(info.seconds * Mmd.VmdMotion.Fps);
+                Mmd.MmdLight.Apply(motion, at, state.lighting.key);
+                // カメラの切り替え中に描く直前の構図にも、同じ照明を当てる
+                Mmd.MmdLight.Apply(motion, at, info.previousCameraState?.lighting.key);
+            }
+
             var shake = info.Fx("shake");
             if (shake > 0)
             {

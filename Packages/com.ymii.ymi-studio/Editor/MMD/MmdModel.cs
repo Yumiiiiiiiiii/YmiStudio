@@ -30,6 +30,28 @@ namespace Ymi.PhotoStudio.Mmd
             public int[] bones = { 0, 0, 0, 0 };
             public float[] weights = { 1, 0, 0, 0 };
             public float edgeScale = 1;
+            public int deform;                  // PMXの変形方式 0..2=BDEF 3=SDEF 4=QDEF
+            public Vector3 sdefC, sdefR0, sdefR1;
+        }
+
+        public enum ShapeType { Sphere = 0, Box = 1, Capsule = 2 }
+        public enum BodyMode { FollowBone = 0, Physics = 1, PhysicsAligned = 2 }
+
+        public sealed class RigidBody
+        {
+            public string name;
+            public int bone = -1, group, mask;   // mask は衝突する相手のグループのビット
+            public ShapeType shape;
+            public Vector3 size, position, rotation;   // MMDの座標。回転はラジアン
+            public float mass, linearDamping, angularDamping, restitution, friction;
+            public BodyMode mode;
+        }
+
+        public sealed class Joint
+        {
+            public string name;
+            public int type, bodyA = -1, bodyB = -1;
+            public Vector3 position, rotation, moveLower, moveUpper, turnLower, turnUpper, moveSpring, turnSpring;
         }
 
         public sealed class Material
@@ -69,6 +91,8 @@ namespace Ymi.PhotoStudio.Mmd
         }
 
         public readonly List<Morph> morphs = new List<Morph>();
+        public readonly List<RigidBody> rigidBodies = new List<RigidBody>();
+        public readonly List<Joint> joints = new List<Joint>();
 
         public sealed class VertexMorph { public string name; public readonly List<(int vertex, Vector3 offset)> offsets = new List<(int, Vector3)>(); }
 
@@ -100,8 +124,8 @@ namespace Ymi.PhotoStudio.Mmd
             {
                 using (var r = new BinaryReader(new MemoryStream(data, false)))
                 {
-                    if (magic == "PMX ") return Pmx(r);
-                    if (magic.StartsWith("Pmd")) return Pmd(r);
+                    if (magic == "PMX ") return Shallow(Pmx(r));
+                    if (magic.StartsWith("Pmd")) return Shallow(Pmd(r));
                 }
             }
             catch (EndOfStreamException) { throw new InvalidDataException("モデルが途中で切れています。"); }
@@ -159,12 +183,38 @@ namespace Ymi.PhotoStudio.Mmd
             return s;
         }
 
+        // 上限は壊れたファイルで Unity を止めないためのもの。実際のモデルはこれよりずっと小さい
+        public const int MaxBoneDepth = 512, MaxRigidBodies = 2000, MaxJoints = 4000;
+        const float Huge = 1e7f;
+
+        /// <summary>親子の階層は再帰でたどるので、深すぎるモデルは読まない。</summary>
+        static MmdModel Shallow(MmdModel m)
+        {
+            var seen = new HashSet<int>();
+            void Check(int start, Func<int, int> next)
+            {
+                // 循環は後の BuildSkeleton が切るので、同じボーンに戻ったら数えるのをやめる
+                seen.Clear();
+                for (var p = start; p >= 0 && p < m.bones.Count && seen.Add(p); p = next(p))
+                    if (seen.Count > MaxBoneDepth + 1) throw new InvalidDataException("モデルが壊れています(ボーンの親子か付与の連なりが長すぎます)。");
+            }
+            for (int i = 0; i < m.bones.Count; i++)
+            {
+                Check(i, b => m.bones[b].parent);
+                Check(i, b => m.bones[b].append);
+            }
+            return m;
+        }
+
+        static int Limited(int count, int max) =>
+            count <= max ? count : throw new InvalidDataException($"剛体またはJointが多すぎます({count}個)。");
+
         // ---- 共通 ----
 
         static float F(BinaryReader r)
         {
             var v = r.ReadSingle();
-            return float.IsNaN(v) || float.IsInfinity(v) ? 0 : v;
+            return float.IsNaN(v) || float.IsInfinity(v) ? 0 : Mathf.Clamp(v, -Huge, Huge);
         }
         static Vector2 V2(BinaryReader r) => new Vector2(F(r), F(r));
         static Vector3 V3(BinaryReader r) => new Vector3(F(r), F(r), F(r));
@@ -205,7 +255,6 @@ namespace Ymi.PhotoStudio.Mmd
 
             m.name = Text(); Text(); Text(); Text();
 
-            var sdef = false;
             for (int i = 0, n = Count(r, r.ReadInt32(), 38); i < n; i++)
             {
                 var v = new Vertex { position = V3(r), normal = V3(r), uv = V2(r) };
@@ -216,18 +265,18 @@ namespace Ymi.PhotoStudio.Mmd
                 {
                     v.bones[0] = Index(bi); v.bones[1] = Index(bi);
                     v.weights[0] = F(r); v.weights[1] = 1 - v.weights[0];
-                    if (type == 3) { Skip(r, 36); sdef = true; }
+                    if (type == 3) { v.sdefC = V3(r); v.sdefR0 = V3(r); v.sdefR1 = V3(r); }
                 }
                 else
                 {
                     for (int k = 0; k < 4; k++) v.bones[k] = Index(bi);
                     for (int k = 0; k < 4; k++) v.weights[k] = F(r);
-                    if (type == 4) sdef = true;
+
                 }
+                v.deform = type;
                 v.edgeScale = F(r);
                 m.vertices.Add(v);
             }
-            if (sdef) m.warnings.Add("SDEF/QDEFの頂点は通常のスキニング(BDEF)に置き換えました。ねじれる関節の形が元と異なります。");
 
             for (int i = 0, n = Count(r, r.ReadInt32(), vi); i < n; i++) m.indices.Add(VertexIndex());
 
@@ -349,8 +398,107 @@ namespace Ymi.PhotoStudio.Mmd
                 if (vertexMorph != null) m.vertexMorphs.Add(vertexMorph);
             }
             if (version > 2.05f) m.warnings.Add("PMX 2.1の拡張(SoftBodyなど)は読み込みません。");
-            m.warnings.Add("剛体とJoint(物理演算)は読み込みません。");
+            // 物理の部分が壊れていても、モデルの表示と動きは使えるようにする
+            try { PmxPhysics(r, m, Text, Index, bi, moi, ri); }
+            catch (Exception e) when (e is IOException || e is InvalidDataException) { DropPhysics(m, e.Message); }
+            NotePhysics(m);
             return m;
+        }
+
+        static void PmxPhysics(BinaryReader r, MmdModel m, Func<string> text, Func<int, int> index, int bi, int moi, int ri)
+        {
+            if (r.BaseStream.Position >= r.BaseStream.Length) return;
+            for (int i = 0, n = Count(r, r.ReadInt32(), 13); i < n; i++)
+            {
+                text(); text(); r.ReadByte();
+                for (int k = 0, count = Count(r, r.ReadInt32(), 2); k < count; k++) index(r.ReadByte() == 0 ? bi : moi);
+            }
+            for (int i = 0, n = Limited(Count(r, r.ReadInt32(), 69), MaxRigidBodies); i < n; i++)
+            {
+                var body = new RigidBody { name = text() };
+                text();
+                body.bone = index(bi);
+                body.group = r.ReadByte() & 15;
+                body.mask = r.ReadUInt16();
+                body.shape = (ShapeType)Mathf.Min((int)r.ReadByte(), 2);
+                body.size = V3(r); body.position = V3(r); body.rotation = V3(r);
+                body.mass = F(r); body.linearDamping = F(r); body.angularDamping = F(r);
+                body.restitution = F(r); body.friction = F(r);
+                body.mode = (BodyMode)Mathf.Min((int)r.ReadByte(), 2);
+                m.rigidBodies.Add(body);
+            }
+            for (int i = 0, n = Limited(Count(r, r.ReadInt32(), 107), MaxJoints); i < n; i++)
+            {
+                var joint = new Joint { name = text() };
+                text();
+                joint.type = r.ReadByte();
+                joint.bodyA = index(ri); joint.bodyB = index(ri);
+                ReadJoint(r, joint);
+                m.joints.Add(joint);
+            }
+        }
+
+        static void ReadJoint(BinaryReader r, Joint joint)
+        {
+            joint.position = V3(r); joint.rotation = V3(r);
+            joint.moveLower = V3(r); joint.moveUpper = V3(r);
+            joint.turnLower = V3(r); joint.turnUpper = V3(r);
+            joint.moveSpring = V3(r); joint.turnSpring = V3(r);
+        }
+
+        static void PmdPhysics(BinaryReader r, MmdModel m, int faceCount)
+        {
+            if (r.BaseStream.Position >= r.BaseStream.Length) return;
+            Skip(r, 2L * r.ReadByte());                          // 表情の表示枠
+            int frames = r.ReadByte();
+            Skip(r, 50L * frames);
+            Skip(r, 3L * Count(r, r.ReadInt32(), 3));
+            if (r.BaseStream.Position >= r.BaseStream.Length) return;
+            if (r.ReadByte() != 0)                               // 英語名
+                Skip(r, 20 + 256 + 20L * m.bones.Count + 20L * Math.Max(0, faceCount - 1) + 50L * frames);
+            Skip(r, 1000);                                       // トゥーン画像の名前
+            if (r.BaseStream.Position >= r.BaseStream.Length) return;
+            var center = Math.Max(0, m.bones.FindIndex(b => b.name == "センター"));
+            for (int i = 0, n = Limited(Count(r, r.ReadInt32(), 83), MaxRigidBodies); i < n; i++)
+            {
+                var body = new RigidBody { name = MmdText.Normalize(MmdText.Fixed(r.ReadBytes(20))) };
+                int bone = r.ReadUInt16();
+                body.bone = bone < m.bones.Count ? bone : -1;
+                body.group = r.ReadByte() & 15;
+                body.mask = r.ReadUInt16();
+                body.shape = (ShapeType)Mathf.Min((int)r.ReadByte(), 2);
+                body.size = V3(r); body.position = V3(r); body.rotation = V3(r);
+                // PMDの位置はボーンからの相対
+                var anchor = body.bone >= 0 ? body.bone : center;
+                if (anchor < m.bones.Count) body.position += m.bones[anchor].position;
+                body.mass = F(r); body.linearDamping = F(r); body.angularDamping = F(r);
+                body.restitution = F(r); body.friction = F(r);
+                body.mode = (BodyMode)Mathf.Min((int)r.ReadByte(), 2);
+                m.rigidBodies.Add(body);
+            }
+            for (int i = 0, n = Limited(Count(r, r.ReadInt32(), 124), MaxJoints); i < n; i++)
+            {
+                var joint = new Joint { name = MmdText.Normalize(MmdText.Fixed(r.ReadBytes(20))), bodyA = r.ReadInt32(), bodyB = r.ReadInt32() };
+                ReadJoint(r, joint);
+                m.joints.Add(joint);
+            }
+        }
+
+        static void DropPhysics(MmdModel m, string reason)
+        {
+            m.rigidBodies.Clear();
+            m.joints.Clear();
+            m.warnings.Add("剛体とJointを読み込めませんでした: " + reason);
+        }
+
+        static void NotePhysics(MmdModel m)
+        {
+            // 範囲外の参照は「なし」にして、後の処理が配列の外を読まないようにする
+            foreach (var body in m.rigidBodies)
+                if (body.bone < -1 || body.bone >= m.bones.Count) body.bone = -1;
+            var bad = m.joints.RemoveAll(j => j.bodyA < 0 || j.bodyA >= m.rigidBodies.Count || j.bodyB < 0 || j.bodyB >= m.rigidBodies.Count);
+            if (bad > 0) m.warnings.Add($"参照先の剛体が無いJointを{bad}個無視しました。");
+            if (m.rigidBodies.Count > 0) m.warnings.Add($"物理演算は独自実装です(剛体 {m.rigidBodies.Count} 個・Joint {m.joints.Count} 個)。MMD本体の動きとは一致しません。");
         }
 
         // ---- PMD ----
@@ -393,18 +541,39 @@ namespace Ymi.PhotoStudio.Mmd
             {
                 var bone = new Bone { name = MmdText.Normalize(MmdText.Fixed(r.ReadBytes(20))) };
                 bone.parent = r.ReadInt16();
-                Skip(r, 2 + 1 + 2);
+                int tail = r.ReadInt16();
+                var type = r.ReadByte();
+                int related = r.ReadInt16();
+                // 5: 回転影響下(related の回転をそのまま足す) 9: 回転連動(tail の回転を related% だけ足す)
+                if (type == 5 && related >= 0) { bone.append = related; bone.appendRatio = 1; bone.appendRotate = true; }
+                if (type == 9 && tail >= 0) { bone.append = tail; bone.appendRatio = related / 100f; bone.appendRotate = true; }
                 bone.position = V3(r);
                 m.bones.Add(bone);
             }
             for (int i = 0, n = Count(r, r.ReadUInt16(), 11); i < n; i++)
             {
-                Skip(r, 4);
+                int owner = r.ReadUInt16(), target = r.ReadUInt16();
                 var links = r.ReadByte();
-                Skip(r, 2 + 4 + 2 * links);
+                var ik = new MmdSkeleton.Ik { target = target, iterations = Mathf.Clamp(r.ReadUInt16(), 0, 255) };
+                ik.limit = F(r) * 4;   // PMDの「制御重み」は1回の回転量の上限を4で割った値
+                ik.links = new MmdSkeleton.Link[links];
+                for (int k = 0; k < links; k++)
+                {
+                    var link = new MmdSkeleton.Link { bone = r.ReadUInt16() };
+                    // PMDに角度制限は無く、MMDは名前に「ひざ」を含むボーンだけを前後の曲げに限る
+                    if (link.bone < m.bones.Count && m.bones[link.bone].name.Contains("ひざ"))
+                    {
+                        link.limited = true;
+                        link.min = new Vector3(-Mathf.PI, 0, 0);
+                        link.max = new Vector3(-0.5f * Mathf.Deg2Rad, 0, 0);
+                    }
+                    ik.links[k] = link;
+                }
+                if (owner < m.bones.Count) m.bones[owner].ik = ik;
             }
             var baseOffsets = new List<int>();
-            for (int i = 0, n = Count(r, r.ReadUInt16(), 25); i < n; i++)
+            var faceCount = (int)r.ReadUInt16();
+            for (int i = 0, n = Count(r, faceCount, 25); i < n; i++)
             {
                 var name = MmdText.Normalize(MmdText.Fixed(r.ReadBytes(20)));
                 var count = Count(r, r.ReadInt32(), 16);
@@ -427,7 +596,10 @@ namespace Ymi.PhotoStudio.Mmd
                     m.morphs.Add(full);
                 }
             }
-            m.warnings.Add("PMDの付与・IK設定・剛体は読み込みません。PMDを直接表示するときは、足IKのモーションで脚が動きません。");
+            m.warnings.Add("PMDのスフィアは読み込みません。");
+            try { PmdPhysics(r, m, faceCount); }
+            catch (Exception e) when (e is IOException || e is InvalidDataException) { DropPhysics(m, e.Message); }
+            NotePhysics(m);
             return m;
         }
     }

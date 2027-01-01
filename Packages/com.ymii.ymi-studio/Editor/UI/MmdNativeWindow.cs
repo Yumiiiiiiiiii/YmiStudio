@@ -12,6 +12,9 @@ namespace Ymi.PhotoStudio
     {
         [SerializeField] string modelPath = "", motionPath = "", facePath = "", cameraPath = "";
         [SerializeField] float frame, yaw, pitch, zoom = 1;
+        [SerializeField] bool physics = true;
+        [SerializeField] int physicsMode;
+        [SerializeField] MmdSimSettings custom = MmdSimSettings.Preset(0);
 
         MmdViewer viewer;
         Texture2D shown;
@@ -106,10 +109,11 @@ namespace Ymi.PhotoStudio
             if (error != "") EditorGUILayout.HelpBox(error, MessageType.Error);
             if (viewer == null)
             {
-                EditorGUILayout.HelpBox("PMX/PMDを選ぶと表示します。利用条件を確認したモデルを使ってください。物理演算は未対応で、MMD本体と同じ見た目になることは確認していません。", MessageType.Info);
+                EditorGUILayout.HelpBox("PMX/PMDを選ぶと表示します。利用条件を確認したモデルを使ってください。物理演算は独自実装で、MMD本体と同じ見た目にはなりません。", MessageType.Info);
                 return;
             }
 
+            var toEnd = false;
             EditorGUI.BeginChangeCheck();
             var last = Mathf.Max(1, viewer.LastFrame);
             var seek = EditorGUILayout.Slider("フレーム", frame, 0, last);
@@ -119,8 +123,26 @@ namespace Ymi.PhotoStudio
                 pitch = EditorGUILayout.Slider("上下", pitch, -89, 89);
                 zoom = EditorGUILayout.Slider("距離", zoom, 0.1f, 3);
             }
+            using (new EditorGUI.DisabledScope(viewer.Model.rigidBodies.Count == 0))
+            {
+                physics = EditorGUILayout.Toggle("物理演算", physics);
+                physicsMode = EditorGUILayout.Popup("物理モード", physicsMode, MmdSimSettings.Names);
+                if (physicsMode == MmdSimSettings.Names.Length - 1)
+                {
+                    custom.gravity = EditorGUILayout.Slider("重力", custom.gravity, 0, 300);
+                    custom.dampingScale = EditorGUILayout.Slider("減衰の倍率", custom.dampingScale, 0, 2);
+                    custom.substeps = EditorGUILayout.IntSlider("サブステップ", custom.substeps, 1, 32);
+                    custom.iterations = EditorGUILayout.IntSlider("反復", custom.iterations, 1, 10);
+                    custom.wind = EditorGUILayout.Vector3Field("風", custom.wind);
+                    custom.ground = EditorGUILayout.Toggle("床に当てる", custom.ground);
+                }
+                if (physicsMode == 0) EditorGUILayout.LabelField("「MMD互換重視」は目標の名前です。MMD本体との比較はしていません。", EditorStyles.wordWrappedMiniLabel);
+                // 全体を先に計算しておくと、どこへ移動してもすぐ表示できる
+                if (GUILayout.Button("物理を最後まで計算")) toEnd = true;
+            }
             if (EditorGUI.EndChangeCheck())
             {
+                if (toEnd) seek = viewer.LastFrame;
                 if (seek != frame) { frame = seek; playing = false; }
                 dirty = true;
             }
@@ -169,7 +191,12 @@ namespace Ymi.PhotoStudio
             viewer.Yaw = yaw;
             viewer.Pitch = pitch;
             viewer.Zoom = zoom;
-            viewer.Pose(frame);
+            viewer.Physics = physics;
+            viewer.SimSettings = physicsMode == MmdSimSettings.Names.Length - 1 ? custom : MmdSimSettings.Preset(physicsMode);
+            var shownProgress = false;
+            viewer.Progress = done => { shownProgress = true; return !EditorUtility.DisplayCancelableProgressBar("MMD", "物理演算を先頭から計算しています", done); };
+            try { viewer.Pose(frame); }
+            finally { if (shownProgress) EditorUtility.ClearProgressBar(); }
             return viewer.Render(frame, width, height);
         }
 

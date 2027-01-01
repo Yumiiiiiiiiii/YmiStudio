@@ -41,6 +41,8 @@ namespace Ymi.PhotoStudio.Mmd
 
         public static string PathFor(string avatar)
         {
+            // MAを反映した複製は、元のアバターの対応表を使う
+            if (avatar != null && avatar.EndsWith(AvatarBake.Suffix)) avatar = avatar.Substring(0, avatar.Length - AvatarBake.Suffix.Length);
             var name = new string((avatar ?? "avatar").Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == '.' ? '_' : c).ToArray());
             return Path.Combine(Folder, name + ".json");
         }
@@ -78,6 +80,23 @@ namespace Ymi.PhotoStudio.Mmd
         static readonly Dictionary<string, (long stamp, VmdMotion motion)> motions = new Dictionary<string, (long, VmdMotion)>();
         static readonly Dictionary<string, (long stamp, MmdSkeleton skeleton)> skeletons = new Dictionary<string, (long, MmdSkeleton)>();
 
+        static readonly Dictionary<string, string> modelErrors = new Dictionary<string, string>();
+
+        /// <summary>元モデルが読めず標準の骨格で代わりに再生しているときの原因。問題なければ null。</summary>
+        public static string ModelError(MmdSettings s)
+        {
+            if (string.IsNullOrEmpty(s.sourceModel)) return null;
+            Skeleton(s);
+            return modelErrors.TryGetValue(s.sourceModel, out var e) ? e : null;
+        }
+
+        /// <summary>元モデルを読み直す(ファイルを直したあと)。</summary>
+        public static void Retry(MmdSettings s)
+        {
+            skeletons.Remove(s.sourceModel);
+            modelErrors.Remove(s.sourceModel);
+        }
+
         public static long Stamp(string path)
         {
             if (string.IsNullOrEmpty(path)) return 0;
@@ -114,16 +133,18 @@ namespace Ymi.PhotoStudio.Mmd
             var stamp = Stamp(s.sourceModel);
             if (skeletons.TryGetValue(s.sourceModel, out var hit) && hit.stamp == stamp) return hit.skeleton;
             MmdSkeleton skeleton;
+            modelErrors.Remove(s.sourceModel);
             try { skeleton = MmdModel.Read(s.sourceModel).Skeleton(); }
             catch (Exception e)
             {
                 Debug.LogWarning("[Ymi Studio] 元モデルを読めないため標準の骨格を使います: " + e.Message);
+                modelErrors[s.sourceModel] = e.Message;
                 skeleton = MmdSkeleton.Standard;
             }
             skeletons[s.sourceModel] = (stamp, skeleton);
             return skeleton;
         }
 
-        public static void Clear() { motions.Clear(); skeletons.Clear(); }
+        public static void Clear() { motions.Clear(); skeletons.Clear(); modelErrors.Clear(); }
     }
 }

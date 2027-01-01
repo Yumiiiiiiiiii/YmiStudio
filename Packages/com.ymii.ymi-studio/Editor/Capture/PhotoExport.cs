@@ -91,7 +91,7 @@ namespace Ymi.PhotoStudio
             }
             catch (Exception e)
             {
-                UnityEngine.Debug.LogWarning("[Ymi Photo Studio] クリップボードにコピーできませんでした: " + e.Message);
+                UnityEngine.Debug.LogWarning("[Ymi Studio] クリップボードにコピーできませんでした: " + e.Message);
                 return false;
             }
         }

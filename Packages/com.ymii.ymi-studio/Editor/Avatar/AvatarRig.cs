@@ -70,6 +70,7 @@ namespace Ymi.PhotoStudio
             // 衣装の統合でボーンの親子が変わる前に、揺れ物の構成を読む
             rig.Physics = PhysData.Read(clone.transform);
             MergeOutfits(clone);
+            rig.vrcConstraints = VrcConstraints.Read(clone.transform);
             StripScripts(clone);
             rig.TakeConstraints(clone);
             clone.SetActive(true);
@@ -100,6 +101,8 @@ namespace Ymi.PhotoStudio
             return false;
         }
 
+        VrcConstraints vrcConstraints;
+
         public List<string> Warnings { get; private set; }
 
         // Unityの RotationConstraint(靴を足首に追従させる等)は手動の描画では評価されないので、自分で解く
@@ -115,6 +118,7 @@ namespace Ymi.PhotoStudio
         /// <summary>姿勢が決まった後に呼ぶ。元の回転から計算し直すので何度呼んでも同じ結果になる。</summary>
         public void ApplyConstraints()
         {
+            vrcConstraints?.Apply();
             foreach (var c in constraints)
             {
                 if (c == null) continue;
@@ -162,9 +166,11 @@ namespace Ymi.PhotoStudio
             var list = new List<string>();
             if (names.Contains("ModularAvatarScaleAdjuster")) list.Add("MA Scale Adjuster は反映されません。");
             if (names.Contains("ModularAvatarShapeChanger") || names.Contains("ModularAvatarObjectToggle"))
-                list.Add("MAの Object Toggle / Shape Changer は反映されません。衣装タブで表示を調整してください。");
-            if (names.Any(n => n.StartsWith("VRC") && n.EndsWith("Constraint")))
-                list.Add("VRC Constraint はポーズに追従しません。");
+                list.Add("MAの Object Toggle / Shape Changer は反映されません。「MA反映」で反映した複製を作るか、衣装タブで表示を調整してください。");
+            if (names.Any(n => n.StartsWith("VRC") && n.EndsWith("Constraint") && !VrcConstraints.Supported(n)))
+                list.Add("VRC の Aim / LookAt / Scale Constraint はポーズに追従しません。");
+            if (names.Any(VrcConstraints.Supported))
+                list.Add("VRC の Position / Rotation / Parent Constraint は近似で追従します。");
             return list;
         }
 

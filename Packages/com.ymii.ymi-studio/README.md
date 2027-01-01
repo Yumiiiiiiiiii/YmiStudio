@@ -23,6 +23,7 @@ VRChatアバターの写真・動画・MMD動画を、Unityエディタの中で
 写真は `<プロジェクト>/YmiPhotos/` に保存されます。
 
 ## MMD
+PMX/PMD の直接表示では、剛体・Joint の物理を独自の C# 実装で計算します(Bullet は使っていません。MMD 本体と同じ動きにはなりません)。
 「MMD」タブに VMD をドロップします。順番は モーション → カメラ → 表情 → 音声 → 自動調整の確認 → 書き出し。
 対応範囲は [MMDの対応表](https://github.com/Yumiiiiiiiiii/YmiStudio/blob/main/docs/MMD_COMPATIBILITY.md) を見てください。モーションや音声は同梱していません。それぞれの利用規約に従ってください。
 

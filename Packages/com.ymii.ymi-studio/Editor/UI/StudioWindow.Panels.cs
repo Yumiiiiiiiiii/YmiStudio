@@ -579,7 +579,7 @@ namespace Ymi.PhotoStudio
                 if (v && get().intensity <= 0) get().intensity = 0.5f;
             }));
             Controls.Slider(fold, "強さ", 0, 2, light.intensity, reset.intensity, v => Edit(key + "-i", () => { get().intensity = v; if (v > 0) get().enabled = true; }));
-            Controls.Slider(fold, "方向 (左右)", -180, 180, light.yaw, reset.yaw, v => Edit(key + "-yaw", () => get().yaw = v), "0はカメラ側の正面");
+            Controls.Slider(fold, "方向 (左右)", -180, 180, light.yaw, reset.yaw, v => Edit(key + "-yaw", () => { get().yaw = v; get().world = false; }), "0はカメラ側の正面");
             Controls.Slider(fold, "高さ", -30, 90, light.pitch, reset.pitch, v => Edit(key + "-pitch", () => get().pitch = v));
             Controls.Slider(fold, "色温度 (K)", 2000, 15000, light.temperature, reset.temperature, v => Edit(key + "-k", () => get().temperature = v));
             Controls.Color(fold, "色", light.color, v => Edit(key + "-c", () => get().color = v));

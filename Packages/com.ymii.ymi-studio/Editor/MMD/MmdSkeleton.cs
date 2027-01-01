@@ -143,7 +143,7 @@ namespace Ymi.PhotoStudio.Mmd
         /// frame は30fps基準の小数フレーム。前のフレームに依存しないので、どの順で呼んでも同じになる。
         /// </summary>
         public static MmdPose Evaluate(MmdSkeleton skeleton, VmdMotion motion, float frame, bool mirror, int ikMode,
-            (Vector3 move, Quaternion turn)[] offsets = null)
+            (Vector3 move, Quaternion turn)[] offsets = null, IBoneDriver driver = null)
         {
             var n = skeleton.bones.Count;
             var pose = new MmdPose { skeleton = skeleton, position = new Vector3[n], rotation = new Quaternion[n] };
@@ -244,7 +244,7 @@ namespace Ymi.PhotoStudio.Mmd
                         if (name == prefix + "つま先IK") return pose.toeIk[side];
                     }
                     return property == null || !property.ik.TryGetValue(mirror ? Swap(name) : name, out var enabled) || enabled;
-                });
+                }, driver);
             return pose;
         }
 

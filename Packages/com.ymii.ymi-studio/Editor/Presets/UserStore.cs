@@ -91,7 +91,7 @@ namespace Ymi.PhotoStudio
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[Ymi Photo Studio] プリセットを読めませんでした: {path} ({e.Message})");
+                Debug.LogWarning($"[Ymi Studio] プリセットを読めませんでした: {path} ({e.Message})");
                 return null;
             }
         }

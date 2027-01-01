@@ -22,7 +22,7 @@
 | Ctrl+S | 撮影セットを保存 |
 | F12 | 撮影 |
 
-キーは Unity の Shortcuts 画面(Ymi Photo Studio の名前の項目)で変更できます。
+キーは Unity の Shortcuts 画面(Ymi Studio の名前の項目)で変更できます。
 
 ## ポーズ
 - 下の一覧から選びます。「左右反転」もできます。

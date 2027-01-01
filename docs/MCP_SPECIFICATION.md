@@ -72,11 +72,13 @@
 | `timeline_remove_keyframe` | capture | **target**, **channel**, **seconds**, lock | 指定時刻のキーを消す。 |
 | `timeline_play` | capture | play, lock | エディター上で再生/停止する。 |
 | `video_frame` | capture | seconds, width, sheet, lock | 動画の指定時刻を画像で返す。sheet で複数時刻を1枚に並べる(開始・終了の比較にも使う)。 |
-| `render_start` | capture | name, format, start, end, lock | 動画の出力を始め、すぐに jobId を返す。進捗は render_get_status。FFmpegが必要な形式がある。 |
+| `render_start` | capture | name, format, start, end, fps, lock | 動画の出力を始め、すぐに jobId を返す。進捗は render_get_status。FFmpegが必要な形式がある。 |
 | `render_get_status` | read | jobId, log | 出力ジョブの状態と進捗。jobId を省くと一覧。log=true でログも返す。 |
 | `render_cancel` | capture | **jobId**, lock | 出力を取り消す(完了した区間は残る)。 |
 | `mmd_inspect` | read | **path** | VMD/VPD/PMX/PMDの中身を調べる(種類、長さ、ボーン・モーフ数)。適用はしない。 |
+| `avatar_bake` | edit | lock | MA などの非破壊部品を反映した複製を作って撮影対象にする(NDMF が必要)。元のアバターは変更しない。 |
 | `mmd_import` | capture | **path**, slot, actor, lock | VMD/VPD/PMX/PMD/音声を読み込み、中身に応じて割り当てる。slot=face/lip で表情・リップとして扱う。 |
+| `mmd_native_capture` | capture | **model**, motion, face, cameraMotion, frame, width, height, yaw, pitch, zoom, physics, physicsMode | PMX/PMD を直接表示した画像を返す。物理は独自実装。 |
 | `mmd_seek` | capture | **seconds**, lock | 写真モードでMMDの時刻を指定する(カメラVMDも追従)。 |
 | `mmd_update_settings` | capture | actor, ik, rootMotion, footLock, ground, armAvoid, mirror, armSpread, motionScale, height, morphStrength, lock | MMDのリターゲット設定を変える。 |
 | `mmd_camera_settings` | capture | enabled, height, distance, fov, smoothing, offsetSeconds, offset, targetOffset, seconds, lock | VMDカメラの補正(元データは変えない)。 |

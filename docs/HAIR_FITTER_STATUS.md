@@ -1,5 +1,11 @@
 # Ymi Hair Fitter の状況(2027-01-01)
 
+## 2027-01-02(0.2.1 作業版、未公開)
+- `hair_auto_fit` の `warning` 上書きを修正。`warning` / `warningVertexCount` は頂点数、文章は `warningMessage` / `warnings`。
+- Studio 0.6.0 では `McpExtensions.Register` で登録(利用者の Unity で owner `com.ymi.hair-fitter`、5 ツール、重複なしを確認)。0.5 系では従来の方法。Studio への必須依存は無い。
+- `hair_auto_fit` の返り値を実際に呼んで確認する試験は未実施。
+
+
 - 公開: 0.2.0 / `com.ymi.hair-fitter` / MIT
 - リポジトリ: https://github.com/Yumiiiiiiiiii/YmiHairFitter(独立。作業場所は `Yueno/YmiHairFitter`)
 - Release: https://github.com/Yumiiiiiiiiii/YmiHairFitter/releases/tag/v0.2.0

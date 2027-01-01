@@ -2,11 +2,11 @@
 
 ## MMD Native の表示(2027-01-01、未公開・未コミット)
 
-PMX 2.0/2.1・PMD をアバターを介さずに表示して再生できる。`Tools > Ymi Studio > MMD Native (PMX表示)` と MCP `mmd_native_capture`。物理演算は未実装。実在の第三者 PMX は未確認で、MMD 本体との比較もしていない。
+PMX 2.0/2.1・PMD をアバターを介さずに表示して再生できる。`Tools > Ymi Studio > MMD Native (PMX表示)` と MCP `mmd_native_capture`。剛体・Joint の物理は独自実装(`MMD_PHYSICS_DESIGN.md`)。MMD 本体との比較は未実施。実在の第三者 PMX は未確認で、MMD 本体との比較もしていない。
 
 ## 2027-01-01 の状況
 - 完了: Hair Fitter の独立パッケージ化と公開、VPM 一覧の複数パッケージ対応、MMD の一部改善(ローカル、テスト 79 成功 / 0 失敗 / 21 スキップ)。
-- 未完了: MMD Native Mode、物理、本体との比較、リターゲットのモード切り替え。
+- 次: 利用条件を確認した PMX で、表示と独自物理を確認する。続いて動画出力。
 
 
 ## 写真品質とレスポンシブUI(2027-01-01、未コミット・未公開)

@@ -1,5 +1,12 @@
 # パッケージの導入テスト(2027-01-01)
 
+## 2027-01-02 公開中の一覧と ALCOM(画面)
+- https://yumiiiiiiiiii.github.io/YmiStudio/index.json: Studio 0.5.0 / 0.5.1 / 0.5.2、Hair Fitter 0.2.0 の zip を取得し、SHA-256 と package.json の版が一致。
+- ALCOM 1.1.10(リポジトリは登録済みのもの)、新規の検証用プロジェクト `YmiVpmTest`(Avatars テンプレート): 両方が一覧に表示、Studio 単体の導入、Hair Fitter の追加(両方導入)、Studio の削除(`Assets` の利用者データは残る)を画面操作とファイルで確認。
+- 未確認: 再導入(確認画面の「適用」がバックグラウンド操作で押せなくなった)、版の更新、リポジトリの追加操作、VCC の画面、導入後の Unity でのコンパイル。
+- 画面の記録: `YmiPhotoStudio_Deliverables/vpm-gui/`(配布物には含めない)。
+
+
 新規の Unity 2022.3.22f1 プロジェクト、VRChat SDK 3.10.7、バッチモード。Hair Fitter は配布 zip、Studio はタグから作り直した zip。
 各段でコンパイル成功、GUID の重複 0、アセンブリの競合 0 を確認した。
 

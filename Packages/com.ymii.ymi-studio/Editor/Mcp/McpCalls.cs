@@ -38,7 +38,7 @@ namespace Ymi.PhotoStudio.Mcp
             },
         };
 
-        static IEnumerable<Tool> Tools => LockTools.Concat(McpTools.All);
+        static IEnumerable<Tool> Tools => LockTools.Concat(McpTools.All).Concat(McpExtensions.Tools);
 
         public static JArray ToolList() => new JArray(Tools.Select(t =>
         {

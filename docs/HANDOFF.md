@@ -3,13 +3,13 @@
 ## MMD Native の表示(2027-01-01)
 
 - 追加: `Editor/MMD/MmdViewer.cs` `MmdImage.cs`、`Editor/Shaders/MmdModel.shader` `MmdEdge.shader`、`Editor/UI/MmdNativeWindow.cs`、`Tests/Editor/MmdNativeTests.cs`。利用者プロジェクトの埋め込みコピーにも反映済み。
-- 次: 利用条件を確認した PMX での確認、そのあと物理(剛体・Joint)。続いて PMD の IK、セルフ影、動画出力。
+- 次: 利用条件を確認した PMX で、表示と独自物理(`MMD_PHYSICS_DESIGN.md`)を確認する。続いてセルフ影、動画出力。
 - コミット・公開はしていない。
 
 ## MMD 互換と Hair Fitter 分離(2027-01-01)
 - Hair Fitter 0.2.0 は公開済み(`HAIR_FITTER_STATUS.md`)。VPM 一覧は2パッケージ(`PACKAGE_TEST_RESULTS.md`)。origin/main に一覧の改修を push 済み。
 - Studio の変更は**未コミット・未公開**(新版の公開は許可待ち)。利用者の埋め込み版には MMD の変更も反映した。
-- MMD は `MMD_COMPATIBILITY.md` `MMD_RESEARCH.md` `MMD_PHYSICS.md` `MMD_TEST_RESULTS.md`。次の大きな作業は PMX モデルの表示 → 剛体物理。本体との比較には MikuMikuDance と利用条件を確認した PMX が必要。
+- MMD は `MMD_COMPATIBILITY.md` `MMD_RESEARCH.md` `MMD_PHYSICS_DESIGN.md` `MMD_TEST_RESULTS.md`。PMX の表示と独自の剛体物理は実装済みで、実際の PMX での確認が残っている。本体との比較には MikuMikuDance と利用条件を確認した PMX が必要。
 
 
 ## 写真品質とレスポンシブUI(2027-01-01、未コミット・未公開)
@@ -30,4 +30,4 @@
 - 本体: `Packages/com.ymii.ymi-studio`。内部の名前空間とアセンブリ名は旧来の `Ymi.PhotoStudio` のまま(保存データとテストの互換のため)。
 - 公開: `v<版>` タグで `release.yml` が動く。手順は `VPM_SETUP.md`。
 - テスト: EditMode テストは空のシーンで実行する。編集中のシーンがあるエディターでは実行しない。
-- 次の候補: 実際の VMD と実アバターでの確認、PMX モデルの表示、ライトVMDの時間変化、各AIクライアントからの接続確認。
+- 次の候補: 実際の VMD・PMX と実アバターでの確認、各AIクライアントからの接続確認。

@@ -96,6 +96,17 @@ namespace Ymi.PhotoStudio.Mcp
                 Window.ApiEnsureRig();
                 return ToolResult.Of(new { actor = slot, name = go.name });
             }, S("name", "avatar_list の name か id"), B("mannequin", "確認用マネキンを使う"), Actor),
+            T("avatar_bake", Access.Edit, "撮影中のアバターに Modular Avatar などをビルドで反映した複製をシーンに作り、差し替える。元のアバターは変更しない。生成アセットは Assets/ZZZ_GeneratedAssets に残る。", a =>
+            {
+                ActorOf(a);
+                var slot = a.Int("actor");
+                GameObject baked;
+                try { baked = AvatarBake.Bake(Window.ApiAvatars[slot]); }
+                catch (Exception e) { throw new ToolError("bake_failed", (e.InnerException ?? e).Message); }
+                Window.SetAvatar(slot, baked);
+                Window.ApiEnsureRig();
+                return ToolResult.Of(new { actor = slot, name = baked.name });
+            }, Actor),
             T("avatar_remove", Access.Capture, "撮影対象から外す(シーンのオブジェクトは消さない)。", a =>
             {
                 ActorOf(a);
@@ -395,6 +406,7 @@ namespace Ymi.PhotoStudio.Mcp
                     var s = name == "fill" ? l.fill : name == "rim" ? l.rim : name == "back" ? l.back : name == "top" ? l.top : l.key;
                     s.enabled = a.Flag("enabled", s.enabled);
                     s.yaw = a.Num("yaw", s.yaw);
+                    if (a.Has("yaw")) s.world = false;   // 指定した向きはカメラ基準
                     s.pitch = a.Num("pitch", s.pitch);
                     s.intensity = a.Num("intensity", s.intensity);
                     s.temperature = a.Num("temperature", s.temperature);
@@ -536,13 +548,14 @@ namespace Ymi.PhotoStudio.Mcp
                 {
                     var o = v.Project.output;
                     o.name = name; o.format = format;
+                    if (a.Has("fps")) { o.fpsNum = a.Int("fps"); o.fpsDen = 1; }
                     o.start = a.Has("start") ? v.Project.Frame(a.Num("start")) : 0;
                     o.end = a.Has("end") ? v.Project.Frame(a.Num("end")) : 0;
                 });
                 if (!FFmpeg.IsSequence(v.Project.output) && !FFmpeg.Available) throw new ToolError("ffmpeg_missing", "FFmpegが見つかりません。format=png なら連番画像で出力できます。");
                 var job = v.Enqueue(folder);
                 return new ToolResult { data = Describe(job) };
-            }, S("name", "ファイル名(拡張子なし)"), S("format", "形式", false, "mp4", "mov", "webm", "gif", "png", "pngalpha"), N("start", "開始秒", 0, 3600), N("end", "終了秒", 0, 3600)),
+            }, S("name", "ファイル名(拡張子なし)"), S("format", "形式", false, "mp4", "mov", "webm", "gif", "png", "pngalpha"), N("start", "開始秒", 0, 3600), N("end", "終了秒", 0, 3600), I("fps", "出力のフレームレート(省略時は今の出力設定)", 1, 240)),
             T("render_get_status", Access.Read, "出力ジョブの状態と進捗。jobId を省くと一覧。log=true でログも返す。", Status, S("jobId", "render_start の jobId"), B("log", "ログを含める")),
             T("render_cancel", Access.Capture, "出力を取り消す(完了した区間は残る)。", a =>
             {
@@ -573,7 +586,7 @@ namespace Ymi.PhotoStudio.Mcp
                 }
                 catch (InvalidDataException e) { throw new ToolError("invalid_file", e.Message); }
             }, S("path", "YmiPhotoStudioData からの相対パス、または許可フォルダ内の絶対パス", true)),
-            T("mmd_native_capture", Access.Capture, "PMX/PMDをアバターを介さずに表示した画像を返す(MMD Native。物理演算なし。MMD本体との一致は未検証)。motion/face/cameraMotion はVMD。", a =>
+            T("mmd_native_capture", Access.Capture, "PMX/PMDをアバターを介さずに表示した画像を返す(MMD Native。物理演算は独自実装で、MMD本体との一致は未検証。遠いフレームは先頭から計算するため時間がかかる)。motion/face/cameraMotion はVMD。", a =>
             {
                 string Optional(string key) => string.IsNullOrEmpty(a.Str(key)) ? null : PathGuard.Read(a.Str(key));
                 var path = PathGuard.Read(a.Str("model"));
@@ -593,9 +606,18 @@ namespace Ymi.PhotoStudio.Mcp
                         viewer.Pitch = a.Num("pitch");
                         viewer.Zoom = a.Num("zoom", 1);
                         var frame = a.Num("frame");
+                        viewer.Physics = a.Flag("physics", true);
+                        var mode = Array.IndexOf(MmdSimSettings.Ids, a.Str("physicsMode", "mmd"));
+                        if (mode < 0) throw new ToolError("invalid_argument", "physicsMode は " + string.Join(" / ", MmdSimSettings.Ids) + " のいずれかです。");
+                        viewer.SimSettings = MmdSimSettings.Preset(mode);
+                        // 物理の計算で Unity を長く止めない
+                        var watch = System.Diagnostics.Stopwatch.StartNew();
+                        viewer.Cancel = () => watch.Elapsed.TotalSeconds >= 30;
                         viewer.Pose(frame);
+                        if (viewer.PhysicsActive && !viewer.PhysicsApplied && watch.Elapsed.TotalSeconds >= 30)
+                            throw new ToolError("timeout", "物理演算が30秒で終わりません。小さいフレームを指定するか physics=false にしてください。");
                         var image = viewer.Render(frame, width, height);
-                        var result = ToolResult.Of(new { viewer.Model.name, frame, lastFrame = viewer.LastFrame, physics = false, warnings = viewer.Warnings.Take(20) });
+                        var result = ToolResult.Of(new { viewer.Model.name, frame, lastFrame = viewer.LastFrame, physics = viewer.PhysicsApplied, warnings = viewer.Warnings.Take(20) });
                         try { result.image = image.EncodeToPNG(); }
                         finally { UnityEngine.Object.DestroyImmediate(image); }
                         return result;
@@ -604,7 +626,7 @@ namespace Ymi.PhotoStudio.Mcp
                 catch (InvalidDataException e) { throw new ToolError("invalid_file", e.Message); }
             }, S("model", "PMX/PMD(YmiPhotoStudioData からの相対パス、または許可フォルダ内の絶対パス)", true), S("motion", "モーションVMD/VPD"), S("face", "表情VMD"),
                S("cameraMotion", "カメラVMD。無ければ全身が入る位置"), N("frame", "フレーム(30fps)", 0, 1000000), I("width", "横幅", 64, 2048), I("height", "高さ", 64, 2048),
-               N("yaw", "カメラVMDが無いときの水平の向き(度)", -180, 180), N("pitch", "同じく上下の向き(度)", -89, 89), N("zoom", "同じく距離の倍率", 0.05, 20)),
+               N("yaw", "カメラVMDが無いときの水平の向き(度)", -180, 180), N("pitch", "同じく上下の向き(度)", -89, 89), N("zoom", "同じく距離の倍率", 0.05, 20), B("physics", "剛体の物理演算を使う(既定は使う)"), S("physicsMode", "mmd(既定)/natural/stable/light/precise")),
             T("mmd_import", Access.Capture, "VMD/VPD/PMX/PMD/音声を読み込み、中身に応じて割り当てる。slot=face/lip で表情・リップとして扱う。", a =>
             {
                 var actor = a.Int("actor");

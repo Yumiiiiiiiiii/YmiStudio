@@ -14,7 +14,7 @@ namespace Ymi.PhotoStudio.Mmd
         public static string FileStamps(VideoProject p)
         {
             var paths = p.clips.Where(c => c.kind == PoseId && c.mmd != null)
-                .SelectMany(c => new[] { c.id, c.mmd.facePath, c.mmd.lipPath, c.mmd.sourceModel }).Append(p.mmdCamera?.path);
+                .SelectMany(c => new[] { c.id, c.mmd.facePath, c.mmd.lipPath, c.mmd.sourceModel }).Append(p.mmdCamera?.path).Append(p.mmdLight);
             var avatars = System.IO.Directory.Exists(MmdMapping.Folder) ? System.IO.Directory.GetFiles(MmdMapping.Folder, "*.json") : new string[0];
             return string.Join("|", paths.Concat(avatars).Where(x => !string.IsNullOrEmpty(x)).Select(x => x + ":" + MmdLibrary.Stamp(x)));
         }

@@ -180,7 +180,7 @@ namespace Ymi.PhotoStudio.Mcp
         /// <summary>保存データの中に埋め込まれたパスを確かめる。</summary>
         public static void CheckEmbedded(JToken token)
         {
-            var keys = new HashSet<string> { "imagePath", "path", "clipPath", "facePath", "lipPath", "sourceModel", "folder", "id" };
+            var keys = new HashSet<string> { "imagePath", "path", "clipPath", "facePath", "lipPath", "sourceModel", "mmdLight", "folder", "id" };
             foreach (var property in ((JContainer)token).Descendants().OfType<JProperty>().Where(p => keys.Contains(p.Name) && p.Value.Type == JTokenType.String))
             {
                 var value = (string)property.Value;

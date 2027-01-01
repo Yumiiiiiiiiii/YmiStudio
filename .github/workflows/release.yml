@@ -27,10 +27,15 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m unittest discover -s scripts -p "test_*.py"
+      - run: python scripts/audit_assets.py
+      - run: python scripts/check_asset_provenance.py
+      - run: python scripts/audit_git_history.py
       - run: python scripts/build_package.py --tag "$GITHUB_REF_NAME"
       - name: Create GitHub Release
         run: |
@@ -39,6 +44,8 @@ jobs:
           flags=""
           case "$version" in *-*) flags="--prerelease";; esac
           gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.sha256 --title "Ymi Studio $version" --notes-file notes.md --verify-tag $flags
+      - run: python scripts/verify_release_contents.py "$GITHUB_REPOSITORY"
+
   pages:
     # タグから呼ばれた場合は公開後に、手動実行ではページと一覧の作り直しだけを行う。
     needs: release
@@ -75,6 +82,8 @@ jobs:
           curl -fsSL https://yumiiiiiiiiii.github.io/YmiStudio/index.json -o previous.json
           flags=""
           if [ "${ALLOW_REMOVAL:-}" = "true" ]; then flags="--allow-removal"; fi
+          python scripts/audit_assets.py
+          python scripts/audit_assets.py releases/*.zip
           python scripts/build_listing.py releases site/index.json --previous previous.json $flags
       - uses: actions/upload-pages-artifact@v3
         with:

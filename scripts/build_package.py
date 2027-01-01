@@ -4,6 +4,8 @@ python scripts/build_package.py [--tag v0.5.0] [--check-only]
 """
 import argparse, hashlib, json, os, re, subprocess, sys, zipfile
 
+import audit_assets
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ID = "com.ymii.ymi-studio"
 PACKAGE = os.path.join(ROOT, "Packages", ID)
@@ -120,8 +122,12 @@ def build(manifest):
     url = f"https://github.com/{REPO}/releases/download/v{version}/{name}"
     released = dict(manifest, url=url)
     target = os.path.join(dist, name)
+    # git が無視しているファイルは、パッケージのフォルダにあっても入れない
+    published = {os.path.normcase(os.path.join(ROOT, p)) for p in published_files()}
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         for full, rel in files(PACKAGE):
+            if os.path.normcase(full) not in published:
+                continue
             # テストは配らない(テスト機能の無いプロジェクトでコンパイルに失敗しないように)
             if rel == "Tests.meta" or rel.startswith("Tests/"):
                 continue
@@ -137,7 +143,13 @@ def build(manifest):
             info.external_attr = 0o644 << 16
             z.writestr(info, data)
     with open(target, "rb") as f:
-        digest = hashlib.sha256(f.read()).hexdigest()
+        archive = f.read()
+    problems = []
+    audit_assets.check(name, archive, audit_assets.media_hashes(), problems)
+    if problems:
+        os.remove(target)
+        raise SystemExit("\n".join("ERROR " + p for p in problems))
+    digest = hashlib.sha256(archive).hexdigest()
     with open(target + ".sha256", "w", newline="\n") as f:
         f.write(f"{digest}  {name}\n")
     with zipfile.ZipFile(target) as z:

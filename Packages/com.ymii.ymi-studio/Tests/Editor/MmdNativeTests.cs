@@ -35,6 +35,8 @@ namespace Ymi.PhotoStudio.Tests
             public readonly List<(string name, byte type, int count, Action<BinaryWriter, Pmx> body)> morphs =
                 new List<(string, byte, int, Action<BinaryWriter, Pmx>)>();
 
+            public readonly Dictionary<int, Action<BinaryWriter, Pmx>> deforms = new Dictionary<int, Action<BinaryWriter, Pmx>>();
+
             public Pmx()
             {
                 bones.Add(("センター", -1, Vector3.zero));
@@ -73,11 +75,14 @@ namespace Ymi.PhotoStudio.Tests
                 foreach (var b in new[] { 1, extraUv, vertexSize, indexSize, indexSize, indexSize, indexSize, indexSize }) w.Write((byte)b);
                 Text(w, "試験モデル"); Text(w, ""); Text(w, ""); Text(w, "");
                 w.Write(vertices.Count);
-                foreach (var v in vertices)
+                for (int at = 0; at < vertices.Count; at++)
                 {
+                    var v = vertices[at];
                     V(w, v.position); V(w, new Vector3(0, 0, -1)); w.Write(v.uv.x); w.Write(v.uv.y);
                     for (int i = 0; i < extraUv * 4; i++) w.Write(9f);
-                    w.Write((byte)0); Index(w, indexSize, v.bone); w.Write(1f);
+                    if (deforms.TryGetValue(at, out var deform)) deform(w, this);
+                    else { w.Write((byte)0); Index(w, indexSize, v.bone); }
+                    w.Write(1f);
                 }
                 w.Write(indices.Count);
                 foreach (var i in indices) Index(w, vertexSize, i);
@@ -316,6 +321,49 @@ namespace Ymi.PhotoStudio.Tests
         }
 
         [Test]
+        public void PmxRigidBodiesAreReadSimulatedAndBounded()
+        {
+            byte[] Physics(int bodies, int count, float x)
+            {
+                var pmx = new Pmx().Quad(-5, 5, 0, 10, new Mat());
+                var stream = new MemoryStream();
+                var w = new BinaryWriter(stream);
+                w.Write(pmx.Bytes());
+                w.Write(0);                                     // 表示枠
+                w.Write(count);
+                for (int i = 0; i < bodies; i++)
+                {
+                    w.Write(0); w.Write(0); w.Write((byte)0); w.Write((byte)0); w.Write((ushort)0xffff); w.Write((byte)0);
+                    foreach (var v in new[] { 1f, 1, 1, x, 5, 0, 0, 0, 0 }) w.Write(v);
+                    foreach (var v in new[] { 1f, 0.5f, 0.5f, 0, 0.5f }) w.Write(v);
+                    w.Write((byte)1);
+                }
+                w.Write(0);                                     // Joint
+                return stream.ToArray();
+            }
+            var model = MmdModel.Read(Physics(1, 1, 1e38f));
+            Assert.AreEqual(1, model.rigidBodies.Count, string.Join("/", model.warnings));
+            Assert.LessOrEqual(model.rigidBodies[0].position.x, 1e7f);
+
+            var many = MmdModel.Read(Physics(2001, 2001, 0));
+            Assert.AreEqual(0, many.rigidBodies.Count);
+            Assert.IsTrue(many.warnings.Any(s => s.Contains("多すぎます")));
+
+            var folder = PathGuard.DataRoot + "/native-test-" + Guid.NewGuid().ToString("N");
+            Directory.CreateDirectory(folder);
+            folders.Add(folder);
+            File.WriteAllBytes(folder + "/model.pmx", Physics(1, 1, 0));
+            using (var viewer = MmdViewer.Open(folder + "/model.pmx"))
+            {
+                var fallen = Shot(viewer).all;
+                Assert.IsTrue(viewer.PhysicsApplied);
+                viewer.Physics = false;
+                CollectionAssert.AreNotEqual(Shot(viewer).all, fallen, "物理の剛体が付いたボーンは、慣らしの間に落ちる");
+                Assert.IsFalse(viewer.PhysicsApplied);
+            }
+        }
+
+        [Test]
         public void NativeRulesKeepIkOnUnlessTheMotionTurnsItOff()
         {
             var model = new MmdModel();
@@ -333,6 +381,169 @@ namespace Ymi.PhotoStudio.Tests
             off.ik["足IK"] = false;
             motion.properties.Add(off);
             Assert.Less(Vector3.Distance(MmdPose.Evaluate(skeleton, motion, 0, false, 3).position[3], Vector3.zero), 1e-4f);
+        }
+
+        // VRC SDK の無いプロジェクトでも確かめられるように、同じ名前と項目を持つ代わりの部品を使う
+        [Test]
+        public void VrcRotationConstraintFollowsItsSource()
+        {
+            var root = new GameObject("root");
+            var source = new GameObject("source"); source.transform.SetParent(root.transform);
+            var target = new GameObject("target"); target.transform.SetParent(root.transform);
+            var outside = new GameObject("outside");
+            try
+            {
+                var c = new VRCRotationConstraint();
+                c.IsActive = true; c.GlobalWeight = 0.5f;
+                c.Sources.Add(new VRCRotationConstraint.Source { SourceTransform = source.transform, Weight = 1 });
+                var c2 = new VRCRotationConstraint();
+                c2.IsActive = true; c2.TargetTransform = outside.transform;
+                c2.Sources.Add(new VRCRotationConstraint.Source { SourceTransform = target.transform, Weight = 1 });
+                var solver = VrcConstraints.Read(root.transform, new (object, Transform)[] { (c, target.transform), (c2, source.transform) });
+                Assert.AreEqual(1, solver.Count, "root の外を動かす指定は無視する");
+                source.transform.localRotation = Quaternion.Euler(0, 80, 0);
+                target.SetActive(false);
+                Assert.AreEqual(1, VrcConstraints.Read(root.transform, new (object, Transform)[] { (c, target.transform) }).Count, "衣装の中だけを動かすものは残す");
+                var gimmick = new GameObject("gimmick"); gimmick.transform.SetParent(root.transform); gimmick.SetActive(false);
+                c.TargetTransform = target.transform;
+                Assert.AreEqual(0, VrcConstraints.Read(root.transform, new (object, Transform)[] { (c, gimmick.transform) }).Count, "非表示の仕掛けは外のボーンを動かさない");
+                c.TargetTransform = null;
+                target.SetActive(true);
+                solver.Apply();
+                solver.Apply();
+                Assert.Less(Quaternion.Angle(target.transform.localRotation, Quaternion.Euler(0, 40, 0)), 0.01f);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); UnityEngine.Object.DestroyImmediate(outside); }
+        }
+
+        [TestCase(3)]
+        [TestCase(4)]
+        public void SdefAndQdefKeepTheJointThickness(int type)
+        {
+            var pmx = new Pmx().Quad(1, 2, 2, 3, new Mat());
+            pmx.bones.Add(("上", 0, new Vector3(0, 2, 0)));
+            // 頂点3は (1, 2, 0)。2本のボーンに半分ずつ、回転の中心は関節
+            pmx.deforms[3] = (w, model) =>
+            {
+                w.Write((byte)type);
+                if (type == 3)
+                {
+                    Pmx.Index(w, model.indexSize, 0); Pmx.Index(w, model.indexSize, 1); w.Write(0.5f);
+                    for (int i = 0; i < 3; i++) { w.Write(0f); w.Write(2f); w.Write(0f); }
+                }
+                else
+                {
+                    foreach (var bone in new[] { 0, 1, 0, 0 }) Pmx.Index(w, model.indexSize, bone);
+                    foreach (var weight in new[] { 0.5f, 0.5f, 0, 0 }) w.Write(weight);
+                }
+            };
+            using (var viewer = MmdViewer.Open(Save(pmx)))
+            {
+                var joint = new Vector3(0, 2, 0) * MmdCamera.DefaultScale;
+                var rest = viewer.Renderer.sharedMesh.vertices[3];
+                viewer.Pose(0);
+                Assert.Less(Vector3.Distance(rest, viewer.Renderer.sharedMesh.vertices[3]), 1e-5f);
+                viewer.Motion = new VmdMotion();
+                viewer.Motion.bones["上"] = new List<BoneKey> { new BoneKey { rotation = Quaternion.Euler(0, 0, 90) } };
+                viewer.Pose(0);
+                var bent = viewer.Renderer.sharedMesh.vertices[3];
+                Assert.AreEqual(MmdCamera.DefaultScale, Vector3.Distance(bent, joint), 1e-4f, "関節の太さ(中心からの距離)が保たれる");
+                Assert.Greater(Vector3.Distance(bent, rest), 0.04f);
+            }
+        }
+
+        [Test]
+        public void PmdReadsRigidBodiesAndJoints()
+        {
+            var stream = new MemoryStream();
+            var w = new BinaryWriter(stream);
+            void Fixed(string s, int size) { var b = new byte[size]; var src = MmdText.ShiftJis.GetBytes(s); Array.Copy(src, b, src.Length); w.Write(b); }
+            void V(float x, float y, float z) { w.Write(x); w.Write(y); w.Write(z); }
+            w.Write(Encoding.ASCII.GetBytes("Pmd")); w.Write(1f); Fixed("試験", 20); Fixed("", 256);
+            w.Write(0); w.Write(0); w.Write(0);
+            w.Write((ushort)1); Fixed("センター", 20); w.Write((short)-1); w.Write((short)-1); w.Write((byte)1); w.Write((short)0); V(0, 8, 0);
+            w.Write((ushort)0); w.Write((ushort)0);              // IK・表情
+            w.Write((byte)0); w.Write((byte)0); w.Write(0); w.Write((byte)0);
+            w.Write(new byte[1000]);
+            w.Write(1);
+            Fixed("おもり", 20); w.Write((ushort)0); w.Write((byte)3); w.Write((ushort)0xfff7); w.Write((byte)2);
+            V(0.5f, 2, 0); V(0, 1, 0); V(0, 0, 0);
+            w.Write(1.5f); w.Write(0.9f); w.Write(0.8f); w.Write(0.1f); w.Write(0.4f); w.Write((byte)2);
+            w.Write(1);
+            Fixed("つなぎ", 20); w.Write(0); w.Write(0);
+            for (int i = 0; i < 8; i++) V(i, 0, 0);
+            var model = MmdModel.Read(stream.ToArray());
+            Assert.AreEqual(1, model.rigidBodies.Count, string.Join("/", model.warnings));
+            var body = model.rigidBodies[0];
+            Assert.AreEqual(new Vector3(0, 9, 0), body.position, "PMDの剛体はボーンからの相対");
+            Assert.AreEqual(3, body.group);
+            Assert.AreEqual(0xfff7, body.mask);
+            Assert.AreEqual(MmdModel.ShapeType.Capsule, body.shape);
+            Assert.AreEqual(MmdModel.BodyMode.PhysicsAligned, body.mode);
+            Assert.AreEqual(1.5f, body.mass);
+            Assert.AreEqual(1, model.joints.Count);
+            Assert.AreEqual(7f, model.joints[0].turnSpring.x);
+        }
+
+        [Test]
+        public void CameraFollowPathTracksTheCentre()
+        {
+            var motion = new VmdMotion();
+            motion.bones["センター"] = new List<BoneKey> { new BoneKey { rotation = Quaternion.identity }, new BoneKey { frame = 300, position = new Vector3(20, 0, 0), rotation = Quaternion.identity } };
+            var path = MmdFollow.Path(motion, MmdSkeleton.Standard, new MmdSettings(), false, 0, 0.1f, 10, 0.5f);
+            Assert.AreEqual(21, path.Length);
+            Assert.AreEqual(0f, path[0].magnitude, 1e-3f);
+            // MMDの+XはUnityの-X。まっすぐ動く間は、ならしても遅れない
+            Assert.AreEqual(-1f, path[10].x, 0.02f);
+            Assert.AreEqual(-2f, path[20].x, 0.02f);
+        }
+
+        [Test]
+        public void LightAndShadowKeysFollowTime()
+        {
+            var motion = new VmdMotion();
+            motion.lights.Add(new LightKey { frame = 0, color = new Color(0.6f, 0.6f, 0.6f), direction = new Vector3(0, -1, 1) });
+            motion.lights.Add(new LightKey { frame = 60, color = new Color(0.6f, 0, 0), direction = new Vector3(0, -1, 1) });
+            motion.shadows.Add(new ShadowKey { frame = 0, mode = 1 });
+            motion.shadows.Add(new ShadowKey { frame = 30, mode = 0 });
+            var light = new ShotState().lighting.key;
+            MmdLight.Apply(motion, 29, light);
+            Assert.IsTrue(light.shadows);
+            MmdLight.Apply(motion, 30, light);
+            Assert.IsFalse(light.shadows);
+            Assert.AreEqual(0.5f, light.color.g, 0.01f);
+            Assert.IsTrue(light.world, "VMDのライトはカメラに追従しない");
+            MmdLight.Apply(motion, 60, light);
+            Assert.AreEqual(0f, light.color.g, 0.01f);
+            Assert.AreEqual(1f, light.intensity, 0.01f);
+        }
+
+        [Test]
+        public void PmdFootIkMovesTheLeg()
+        {
+            var stream = new MemoryStream();
+            var w = new BinaryWriter(stream);
+            void Fixed(string s, int size) { var b = new byte[size]; var src = MmdText.ShiftJis.GetBytes(s); Array.Copy(src, b, src.Length); w.Write(b); }
+            w.Write(Encoding.ASCII.GetBytes("Pmd")); w.Write(1f); Fixed("試験", 20); Fixed("", 256);
+            w.Write(0); w.Write(0); w.Write(0);                  // 頂点・面・材質
+            w.Write((ushort)5);
+            void Bone(string name, short parent, float y, float z)
+            {
+                Fixed(name, 20); w.Write(parent); w.Write((short)-1); w.Write((byte)1); w.Write((short)0);
+                w.Write(0f); w.Write(y); w.Write(z);
+            }
+            Bone("根", -1, 0, 0); Bone("左足", 0, 10, 0); Bone("左ひざ", 1, 5, -0.15f); Bone("左足首", 2, 0, 0); Bone("左足IK", 0, 0, 0);
+            w.Write((ushort)1);
+            w.Write((ushort)4); w.Write((ushort)3); w.Write((byte)2); w.Write((ushort)40); w.Write(0.25f); w.Write((ushort)2); w.Write((ushort)1);
+            w.Write((ushort)0);                                   // 表情
+            var model = MmdModel.Read(stream.ToArray());
+            Assert.AreEqual(1f, model.bones[4].ik.limit, 1e-5f);
+            Assert.IsTrue(model.bones[4].ik.links[0].limited);
+            var motion = new VmdMotion();
+            motion.bones["左足IK"] = new List<BoneKey> { new BoneKey { position = new Vector3(0, 3, 0), rotation = Quaternion.identity } };
+            var pose = MmdPose.Evaluate(model.BuildSkeleton(), motion, 0, false, 3);
+            Assert.Less(Vector3.Distance(pose.position[3], new Vector3(0, 3, 0)), 0.05f);
+            Assert.Less(pose.position[2].z, -1f, "ひざは前(MMDの -Z)へ曲がる");
         }
 
         [Test]
@@ -374,6 +585,28 @@ namespace Ymi.PhotoStudio.Tests
         }
 
         [Test]
+        public void ExtensionToolsAreListedOnceAndCanBeRemoved()
+        {
+            Tool Make(string name) => new Tool { name = name, access = Access.Read, parameters = new Param[0], description = "試験", run = a => ToolResult.Of(new { ok = true }) };
+            const string owner = "test.extension";
+            try
+            {
+                Assert.IsFalse(McpExtensions.Register(owner, McpExtensions.ApiVersion + 1, new[] { Make("x_one") }, out _));
+                Assert.IsFalse(McpExtensions.Register(owner, McpExtensions.ApiVersion, new[] { Make("mmd_import") }, out _));
+                Assert.IsTrue(McpExtensions.Register(owner, McpExtensions.ApiVersion, new[] { Make("x_one") }, out var error), error);
+                Assert.IsTrue(McpExtensions.Register(owner, McpExtensions.ApiVersion, new[] { Make("x_one"), Make("x_two") }, out error), error);
+                Assert.IsFalse(McpExtensions.Register("test.other", McpExtensions.ApiVersion, new[] { Make("x_two") }, out _));
+                var names = McpCalls.ToolList().Select(x => (string)x["name"]).ToList();
+                Assert.AreEqual(1, names.Count(n => n == "x_one"));
+                Assert.AreEqual(1, names.Count(n => n == "x_two"));
+                Assert.IsNotNull(McpCalls.Call("x_two", new JObject()));
+                Assert.IsTrue(McpExtensions.Unregister(owner));
+                Assert.IsNull(McpCalls.Call("x_two", new JObject()));
+            }
+            finally { McpExtensions.Unregister(owner); McpExtensions.Unregister("test.other"); }
+        }
+
+        [Test]
         public void McpReturnsAnImage()
         {
             var path = Save(new Pmx().Quad(-5, 5, 0, 10, new Mat()));
@@ -381,7 +614,7 @@ namespace Ymi.PhotoStudio.Tests
             var result = tool.run(new Args(new JObject { ["model"] = path, ["width"] = 128, ["height"] = 128 }));
             Assert.AreEqual("image/png", result.mime);
             Assert.Greater(result.image.Length, 100);
-            Assert.AreEqual(false, (bool)result.data["physics"]);
+            Assert.AreEqual(false, (bool)result.data["physics"]);      // 剛体の無いモデル
         }
     }
 }

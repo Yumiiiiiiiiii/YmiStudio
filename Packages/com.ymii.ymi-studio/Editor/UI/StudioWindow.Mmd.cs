@@ -13,6 +13,7 @@ namespace Ymi.PhotoStudio
     public sealed partial class StudioWindow
     {
         [SerializeField] MmdCameraSettings mmdCamera = new MmdCameraSettings();
+        [SerializeField] string mmdLight = "";
         [SerializeField] string mmdAudio = "";
         [SerializeField] float mmdTime;
 
@@ -82,8 +83,9 @@ namespace Ymi.PhotoStudio
                         EditActorMmd("mmd-" + kind, a => { if (kind == "face") a.mmd.facePath = path; else a.mmd.lipPath = path; });
                         return Done(kind, $"{name}: {(kind == "lip" ? "リップ" : "表情")}モーション");
                     case "light":
-                        ApplyMmdLight(motion, 0);
-                        return Done(kind, $"{name}: ライト・影(最初のキーを照明に反映しました)");
+                        mmdLight = path;
+                        ApplyMmdLight(motion, mmdTime);
+                        return Done(kind, $"{name}: ライト・影(時刻に合わせて照明に反映します)");
                     default:
                         return (false, kind, name + ": 使えるデータがありません");
                 }
@@ -104,20 +106,20 @@ namespace Ymi.PhotoStudio
         void EditActorMmd(string key, Action<ActorState> change) => Edit(key, () => change(Actor));
 
         /// <summary>1 MMD単位の長さ。今のアバターの脚の長さから決める。</summary>
-        float AvatarMmdScale()
+        float AvatarMmdScale(AvatarRig rig = null)
         {
             EnsureRig();
-            var rig = Rig;
+            rig = rig ?? Rig;
             return rig == null ? 0 : rig.LegLength * rig.Root.transform.localScale.x / MmdSkeleton.Standard.LegLength;
         }
 
-        void ApplyMmdCamera()
+        void ApplyMmdCamera(string key = "mmd-camera")
         {
             if (!mmdCamera.enabled || string.IsNullOrEmpty(mmdCamera.path)) return;
             var aspect = PhotoAspect;
             var view = MmdCamera.Evaluate(MmdLibrary.TryLoad(mmdCamera.path), mmdCamera, mmdTime, 0, aspect);
             if (view == null) return;
-            Edit("mmd-camera", () =>
+            Edit(key, () =>
             {
                 var c = State.camera;
                 c.free = true;
@@ -129,33 +131,19 @@ namespace Ymi.PhotoStudio
         }
 
         /// <summary>MMDのライト(色と向き)をキーライトへ移す。</summary>
-        void ApplyMmdLight(VmdMotion motion, float seconds)
+        void ApplyMmdLight(VmdMotion motion, float seconds, string key = "mmd-light")
         {
-            if (motion.lights.Count == 0) return;
-            var key = motion.lights[MmdCurve.Index(motion.lights, seconds * VmdMotion.Fps, k => k.frame)];
-            var toLight = -MmdRetarget.Convert(key.direction);
-            if (toLight.sqrMagnitude < 1e-6f) return;
-            toLight.Normalize();
-            Edit("mmd-light", () =>
-            {
-                var light = State.lighting.key;
-                light.enabled = true;
-                // MMDの標準の色(154/255)を強さ1として扱う
-                var max = Mathf.Max(key.color.r, key.color.g, key.color.b, 1e-3f);
-                light.color = new Color(key.color.r / max, key.color.g / max, key.color.b / max);
-                light.intensity = Mathf.Clamp(max / 0.6f, 0, 2);
-                light.temperature = 6500;
-                light.yaw = Mathf.Atan2(toLight.x, toLight.z) * Mathf.Rad2Deg;
-                light.pitch = Mathf.Asin(Mathf.Clamp(toLight.y, -1, 1)) * Mathf.Rad2Deg;
-                if (motion.shadows.Count > 0) light.shadows = motion.shadows[0].mode != 0;
-            });
+            if (motion == null || motion.lights.Count == 0 && motion.shadows.Count == 0) return;
+            Edit(key, () => MmdLight.Apply(motion, seconds * VmdMotion.Fps, State.lighting.key));
         }
 
         public void MmdSeek(float seconds)
         {
             mmdTime = Mathf.Max(0, seconds);
             Edit("mmd-time", () => { foreach (var a in State.actors) if (a.poseId == MmdPlayer.PoseId) a.clipTime = mmdTime; });
-            ApplyMmdCamera();
+            // 同じキーにまとめて、スライダーの1回の操作が Undo の1件になるようにする
+            ApplyMmdCamera("mmd-time");
+            ApplyMmdLight(MmdLibrary.TryLoad(mmdLight), mmdTime, "mmd-time");
         }
 
         /// <summary>今の設定から動画プロジェクトを組み立てて、動画モードへ切り替える。</summary>
@@ -198,9 +186,36 @@ namespace Ymi.PhotoStudio
                 p.baseState.actors[p.clips[i].actor].clipTime = 0;
             }
             p.mmdCamera = JsonUtility.FromJson<MmdCameraSettings>(JsonUtility.ToJson(mmdCamera));
+            if (camera == null || !mmdCamera.enabled) FollowMotion(p, actors[0], (float)seconds);
+            p.mmdLight = mmdLight;
             if (File.Exists(mmdAudio)) p.audio.Add(new AudioItem { path = mmdAudio });
             video.Replace(p);
             return $"MMD動画を作りました({seconds:0.0}秒)。";
+        }
+
+        /// <summary>カメラVMDが無いと踊りの移動で画面から出るので、腰を追うカメラ位置のキーを打つ(後から編集できる)。</summary>
+        void FollowMotion(VideoProject p, ActorState actor, float seconds)
+        {
+            if (actor.poseId != MmdPlayer.PoseId) return;
+            var motion = MmdLibrary.TryLoad(actor.clipPath);
+            if (motion == null || !motion.HasBones) return;
+            var skeleton = MmdLibrary.Skeleton(actor.mmd);
+            var scale = AvatarMmdScale(session.Rigs.Count > 0 ? session.Rigs[0] : null) * (MmdSkeleton.Standard.LegLength / Mathf.Max(0.1f, skeleton.LegLength)) * Mathf.Max(0.01f, actor.mmd.motionScale);
+            const float interval = 0.5f;
+            var path = MmdFollow.Path(motion, skeleton, actor.mmd, actor.mirror, actor.yaw, scale, seconds, interval);
+            // 今の写真の構図は現在の時刻の姿勢に合わせたものなので、そこからの差だけ動かす
+            var origin = path[Mathf.Clamp(Mathf.RoundToInt(actor.clipTime / interval), 0, path.Length - 1)];
+            if (path.All(v => (v - origin).sqrMagnitude < 0.01f)) return;
+            var track = new Track { target = "camera0", channel = "position" };
+            for (int i = 0; i < path.Length; i++)
+            {
+                var frame = Mathf.Min(p.frames - 1, p.Frame(i * interval));
+                if (track.keys.Count > 0 && frame <= track.keys[track.keys.Count - 1].frame) continue;
+                var at = p.baseState.camera.position + path[i] - origin;
+                track.keys.Add(new Key { frame = frame, v = new[] { at.x, at.y, at.z } });
+            }
+            p.tracks.RemoveAll(t => t.target == track.target && t.channel == track.channel);
+            p.tracks.Add(track);
         }
 
         void MmdFileRow(VisualElement p, string label, string value, string extension, Action<string> set, Action clear)
@@ -229,8 +244,17 @@ namespace Ymi.PhotoStudio
             MmdFileRow(p, "表情VMD", a.mmd.facePath, "vmd", x => Import(x, "face"), () => Edit("mmd-face", () => a.mmd.facePath = ""));
             MmdFileRow(p, "リップVMD", a.mmd.lipPath, "vmd", x => Import(x, "lip"), () => Edit("mmd-lip", () => a.mmd.lipPath = ""));
             MmdFileRow(p, "カメラVMD", mmdCamera.path, "vmd", x => Import(x, "camera"), () => mmdCamera.path = "");
-            MmdFileRow(p, "ライトVMD", "", "vmd", x => Import(x, "light"), null);
+            MmdFileRow(p, "ライトVMD", mmdLight, "vmd", x => Import(x, "light"), () => mmdLight = "");
             MmdFileRow(p, "元モデル(PMX/PMD・任意)", a.mmd.sourceModel, "pmx,pmd", x => Import(x), () => Edit("mmd-model", () => a.mmd.sourceModel = ""));
+            var modelError = MmdLibrary.ModelError(a.mmd);
+            if (modelError != null)
+            {
+                p.Add(new HelpBox("元モデルを読めないため、標準比率の骨格で再生しています。\n" +
+                    $"ファイル: {a.mmd.sourceModel}\n原因: {modelError}\n" +
+                    "影響: 腕の角度・ボーン構成・付与・IKがモデルと違うため、姿勢が原作とずれます。\n" +
+                    "対処: ファイルを直して「読み直す」か、別のPMX/PMDを選んでください。", HelpBoxMessageType.Error));
+                Controls.Button(p, "読み直す", () => { MmdLibrary.Retry(a.mmd); SetStatus(MmdLibrary.ModelError(a.mmd) ?? "元モデルを読み込みました"); Edit("mmd-model", () => { }); });
+            }
             MmdFileRow(p, "音声", mmdAudio, "wav,mp3,ogg", x => Import(x), () => mmdAudio = "");
             Controls.Note(p, "利用規約で使用が認められたモデル・モーション・音声だけを使ってください。ステージは「背景」タブで選びます。");
 

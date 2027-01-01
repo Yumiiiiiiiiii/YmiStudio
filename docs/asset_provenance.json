@@ -1,0 +1,251 @@
+{
+ "assets": [
+  {
+   "name": "2人用ポーズ・動き",
+   "class": "A",
+   "method": "C# の数値定義と計算式から実行時に生成",
+   "author": "Ymii(AI の支援で作成)",
+   "license": "MIT",
+   "sources": [
+    "Packages/com.ymii.ymi-studio/Editor/Duo/DuoApply.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Duo/DuoData.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Duo/DuoLibrary.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Duo/DuoSolver.cs",
+    "Packages/com.ymii.ymi-studio/Editor/UI/StudioWindow.Duo.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Video/DuoMotions.cs",
+    "Packages/com.ymii.ymi-studio/Tests/Editor/DuoTests.cs"
+   ]
+  },
+  {
+   "name": "ポーズ・手の形",
+   "class": "A",
+   "method": "C# の数値定義と計算式から実行時に生成",
+   "author": "Ymii(AI の支援で作成)",
+   "license": "MIT",
+   "sources": [
+    "Packages/com.ymii.ymi-studio/Editor/Pose/HandPresets.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Pose/PoseBlend.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Pose/PoseDef.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Pose/PoseLibrary.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Pose/PoseSolver.cs"
+   ]
+  },
+  {
+   "name": "表情・顔の照明",
+   "class": "A",
+   "method": "C# の数値定義と計算式から実行時に生成",
+   "author": "Ymii(AI の支援で作成)",
+   "license": "MIT",
+   "sources": [
+    "Packages/com.ymii.ymi-studio/Editor/Expression/ExpressionLibrary.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Expression/ExpressionSlots.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Expression/FaceController.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Shadow/FacePresets.cs"
+   ]
+  },
+  {
+   "name": "モーション・カメラ・テンプレート",
+   "class": "A",
+   "method": "C# の数値定義と計算式から実行時に生成",
+   "author": "Ymii(AI の支援で作成)",
+   "license": "MIT",
+   "sources": [
+    "Packages/com.ymii.ymi-studio/Editor/Mcp/McpTools.Motion.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Video/Content.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Video/MotionAnalysis.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Video/Motions.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Video/Performance.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Video/Performances.Gestures.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Video/Performances.cs",
+    "Packages/com.ymii.ymi-studio/Tests/Editor/MotionTests.cs"
+   ]
+  },
+  {
+   "name": "背景・小物・照明・フィルター・撮影プリセット",
+   "class": "A",
+   "method": "C# の数値定義と計算式から実行時に生成",
+   "author": "Ymii(AI の支援で作成)",
+   "license": "MIT",
+   "sources": [
+    "Packages/com.ymii.ymi-studio/Editor/Background/BackgroundLibrary.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Effects/FilterLibrary.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Lighting/LightingLibrary.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Physics/PhysicsPresets.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Presets/ShootPresets.cs",
+    "Packages/com.ymii.ymi-studio/Editor/Props/PropLibrary.cs"
+   ]
+  },
+  {
+   "name": "マネキン・MMDの確認用データ",
+   "class": "A",
+   "method": "C# の数値定義と計算式から実行時に生成",
+   "author": "Ymii(AI の支援で作成)",
+   "license": "MIT",
+   "sources": [
+    "Packages/com.ymii.ymi-studio/Editor/Avatar/Mannequin.cs",
+    "Packages/com.ymii.ymi-studio/Editor/MMD/MmdSample.cs"
+   ]
+  }
+ ],
+ "media": [
+  {
+   "path": "site/media/demo.mp4",
+   "sha256": "7c542fa69e83a62219ac461bd440936d07a5e422db2eb310ed6d3a11ad5d38ea"
+  },
+  {
+   "path": "site/media/poster.jpg",
+   "sha256": "2d76c7a889c3ba62e1f30f51d6e9a6a2aec0e492c9e615d28cf52b6fa27823bf"
+  },
+  {
+   "path": "site/media/sheet.jpg",
+   "sha256": "62bb4b5560c3c2d6e2430c58da3b2719c974814ee7c81f828e7abb66af905709"
+  },
+  {
+   "path": "site/media/works/frame1.jpg",
+   "sha256": "963b11dd30b497270ab7f7b3cfb71778dc6f224d6de360c1bf6de89b74d4ff58"
+  },
+  {
+   "path": "site/media/works/frame1_480.jpg",
+   "sha256": "a98e76bae9deb6829731ae8786cbc2250bcc61de594f6988e29b8f1e5658991c"
+  },
+  {
+   "path": "site/media/works/frame2.jpg",
+   "sha256": "6b29d45c7fd53cdd420d754781e71a267cea4ba720271e2743c3069abcd356ed"
+  },
+  {
+   "path": "site/media/works/frame2_480.jpg",
+   "sha256": "bfc8b564e27681fb392f0c810b7815db38967c972477be309e3a6dceb422dfa2"
+  },
+  {
+   "path": "site/media/works/frame3.jpg",
+   "sha256": "9efc0775f3b01732ae2ad1db43063bfe84ddfba586b3950354525e1cf53cfd2e"
+  },
+  {
+   "path": "site/media/works/frame3_480.jpg",
+   "sha256": "4560d3b5cb5b015ebf8d14210150991b5c46921961ae762bb68e0c36ecb4f206"
+  },
+  {
+   "path": "site/media/works/frame4.jpg",
+   "sha256": "9bc7c948cfde52895cdf23fdae2459b16197d69f1041709dd1747e2898b2a284"
+  },
+  {
+   "path": "site/media/works/frame4_480.jpg",
+   "sha256": "e2f1706988bd1469d4996a3477a2c7c77e77ab4e144e67dcd376c645e293c7c6"
+  },
+  {
+   "path": "site/media/works/frame5.jpg",
+   "sha256": "d35346016ae6c4c8059a74962dfd93180e9091e658962fe262e7402663c67dff"
+  },
+  {
+   "path": "site/media/works/frame5_480.jpg",
+   "sha256": "c55740475d5f51f3016b9ab92d906a6808d10cec49f6f8f0417a579875eb5ab9"
+  },
+  {
+   "path": "site/media/works/frame6.jpg",
+   "sha256": "d202e611aa5ac0fb56a43251b31cfc0952c56875f4a1bdcd087d40e2db4658c9"
+  },
+  {
+   "path": "site/media/works/frame6_480.jpg",
+   "sha256": "64ebb491c46bb49c93e6d187ebbb0169c3a43da13a4f43dc4e1eaa28e5642ae2"
+  },
+  {
+   "path": "site/media/works/frame7.jpg",
+   "sha256": "e8b45ce3b30773f70ebf11b23b4218d89e536ded9c817286279908883b55285a"
+  },
+  {
+   "path": "site/media/works/frame7_480.jpg",
+   "sha256": "95063301e8b1afc92bda4751fe828fe10c7d1c6d71a0cf978d7405be840525e0"
+  },
+  {
+   "path": "site/media/works/frame8.jpg",
+   "sha256": "60e9f636aa7fde570b80941b7c98d73c9d31dd53aa7865fc216a2f585657df4a"
+  },
+  {
+   "path": "site/media/works/frame8_480.jpg",
+   "sha256": "0bbc994ae5364256f35af20bcd5956da0cc30b4867c0c3138dc4df9d2afffea8"
+  },
+  {
+   "path": "site/media/works/frame9.jpg",
+   "sha256": "358d95e0fbaeb5679750325cc4e9df711ca7e68965cfbe1725e8d1c9b66df334"
+  },
+  {
+   "path": "site/media/works/frame9_480.jpg",
+   "sha256": "5040c4488b515afee72bce212279ab98413009bb56c6b8901bf3f8d9bccd6c76"
+  },
+  {
+   "path": "site/media/works/photo1.jpg",
+   "sha256": "52c1ed077a7d69e3aca42d6161526373b574a88eb257870db8f771253413e397"
+  },
+  {
+   "path": "site/media/works/photo1_480.jpg",
+   "sha256": "675da0689a1ab70e53a69d0ad9266c182b95a86cd999787969e8fdea37c3a0e1"
+  },
+  {
+   "path": "site/media/works/photo2.jpg",
+   "sha256": "92ad3b7332151102823a379093bd212fb28cb190a7ff6245190f9517176bfd7a"
+  },
+  {
+   "path": "site/media/works/photo2_480.jpg",
+   "sha256": "7c532f1074a09ab0e12b113c1b788d8b447ff6713ed6bd38f977c7f6fc694322"
+  },
+  {
+   "path": "site/media/works/photo3.jpg",
+   "sha256": "3e37ba573f97a71684e4912024d0d904ddf92961de5ebf51b610f58091a0a441"
+  },
+  {
+   "path": "site/media/works/photo3_480.jpg",
+   "sha256": "2b2395cec79955e9e658d650488f7b99a2b34f8b0e14052444b573bee2605bf4"
+  },
+  {
+   "path": "site/media/works/photo4.jpg",
+   "sha256": "b29dc7db631f66a957a402ad13e9d4e98d9ce19ebc0d98cc5967b7e38a774f8d"
+  },
+  {
+   "path": "site/media/works/photo4_480.jpg",
+   "sha256": "cd1b3df05ea19a569304fd41196e1bcff74d4be564585ddee99df486b20235dc"
+  },
+  {
+   "path": "site/media/works/photo5.jpg",
+   "sha256": "f5464898a9ab805e484f3c823405222d886094a8baec158537c715d1f1cd1384"
+  },
+  {
+   "path": "site/media/works/photo5_480.jpg",
+   "sha256": "60abe94a246e29caf8bce1e3760d162a4bee0a99b2e31404b0b2db4077f9e765"
+  },
+  {
+   "path": "site/media/works/photo6.jpg",
+   "sha256": "086241ccd23c863f318ea207eb4afe26eedfc7a1cdc3b91bd409b316f1bdcccb"
+  },
+  {
+   "path": "site/media/works/photo6_480.jpg",
+   "sha256": "831d1da066e558860dba56daffc77b7c9918c9cb5dcfd374e948aca62cdeddfa"
+  }
+ ],
+ "history_media": [
+  {
+   "path": "site/media/demo.mp4",
+   "sha256": "8cdee3b7226305ede918f7664de1aa93f5dcda4c6c68d057cf445b96a1224218"
+  },
+  {
+   "path": "site/media/poster.jpg",
+   "sha256": "c7fe40cefaccadb4ed6b2f27ad9534ed9c8914e47c4a566ebe788bd4a9ffca5a"
+  },
+  {
+   "path": "site/media/sheet.jpg",
+   "sha256": "3e3559127007d0bc83444282f247b0e4f379a259733beff47d2ee1ae0ac7d0c7"
+  },
+  {
+   "path": "site/media/demo.mp4",
+   "sha256": "93a806a73d458c0db86933d6312b73e67adeec65806b96f267aa695984bb1129"
+  },
+  {
+   "path": "site/media/poster.jpg",
+   "sha256": "d19e1ac6c7e80d2b551662890515693eccda565a5ea59f6830c8012204ca3db8"
+  },
+  {
+   "path": "site/media/sheet.jpg",
+   "sha256": "6727627c2a9621ce5880272c6e0467b55e8abfeb30cd789b55ad0e941c0b8272"
+  }
+ ],
+ "media_note": "画像と動画は ChipieRupi「ゆえの-Yueno」と自作マネキンの撮影物。MIT の対象外。素材データではない。"
+}

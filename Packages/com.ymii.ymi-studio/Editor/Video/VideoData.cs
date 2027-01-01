@@ -139,6 +139,7 @@ namespace Ymi.PhotoStudio
         public List<AutoMotion> auto = new List<AutoMotion>();
         public OutputSettings output = new OutputSettings();
         public Mmd.MmdCameraSettings mmdCamera = new Mmd.MmdCameraSettings();
+        public string mmdLight = "";          // ライト・セルフ影のVMD。空なら照明は動かさない
         public int loopStart, loopEnd;
         public Vector2 exposure;           // 固定露出。x=0 なら開始フレームで測る
 

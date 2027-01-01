@@ -294,7 +294,7 @@ namespace Ymi.PhotoStudio
         Vector3 LightDirection(LightState l)
         {
             // 実際のカメラの向きを基準にする(自由カメラでも照明の当たり方が同じになる)
-            var yaw = (l.yaw - Mathf.DeltaAngle(180, Camera.transform.eulerAngles.y)) * Mathf.Deg2Rad;
+            var yaw = (l.world ? l.yaw : l.yaw - Mathf.DeltaAngle(180, Camera.transform.eulerAngles.y)) * Mathf.Deg2Rad;
             var pitch = l.pitch * Mathf.Deg2Rad;
             return new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), Mathf.Sin(pitch), Mathf.Cos(yaw) * Mathf.Cos(pitch));
         }

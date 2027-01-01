@@ -107,6 +107,8 @@ namespace Ymi.PhotoStudio.Mcp
                 {
                     actor = i, name = x.name, pose = state.actors[i].poseId, expression = state.actors[i].expressionId,
                     position = A3(state.actors[i].position), yaw = state.actors[i].yaw,
+                    // null でなければ、指定した元モデルを読めず標準の骨格で再生している
+                    mmdModelError = state.actors[i].mmd == null ? null : Mmd.MmdLibrary.ModelError(state.actors[i].mmd),
                 }).ToArray(),
                 camera = state == null ? null : new
                 {

@@ -10,7 +10,7 @@ namespace Ymi.PhotoStudio.Mmd
 {
     /// <summary>
     /// PMX/PMDをアバターを介さずに表示する。専用のPreview Sceneに作り、シーンやアセットは変えない。
-    /// 物理演算はまだ無い(剛体に付くボーンは親に追従するだけ)。
+    /// 剛体のあるモデルは独自の物理演算(Sim/)で動かす。
     /// </summary>
     public sealed class MmdViewer : IDisposable
     {
@@ -39,6 +39,8 @@ namespace Ymi.PhotoStudio.Mmd
         float[] direct, weight;
         Bounds bounds;
         bool uvMoved;
+        int[] soft = Array.Empty<int>();    // SDEF/QDEFの頂点。CPUで変形して固定ボーンに載せる
+        Vector3[] restPositions, restNormals, positions, normals, morphed;
 
         public static MmdViewer Open(string path)
         {
@@ -71,6 +73,7 @@ namespace Ymi.PhotoStudio.Mmd
 
             var root = stage.NewObject("MMD Model");
             var count = Math.Max(1, model.bones.Count);
+            soft = Enumerable.Range(0, model.vertices.Count).Where(i => model.vertices[i].deform >= 3).ToArray();
             bones = new Transform[count];
             var bind = new Matrix4x4[count];
             for (int i = 0; i < count; i++)
@@ -81,6 +84,12 @@ namespace Ymi.PhotoStudio.Mmd
                 bind[i] = Matrix4x4.Translate(-rest);
             }
 
+            // CPUで変形した頂点は、動かない固定ボーンに載せて二重に変形しないようにする
+            if (soft.Length > 0)
+            {
+                bones = bones.Append(stage.NewObject("fixed", root.transform).transform).ToArray();
+                bind = bind.Append(Matrix4x4.identity).ToArray();
+            }
             BuildMesh(model, bind);
             BuildMaterials(model, folder);
 
@@ -151,6 +160,7 @@ namespace Ymi.PhotoStudio.Mmd
                     amount[k] = valid ? v.weights[k] : 0;
                     sum += amount[k];
                 }
+                if (v.deform >= 3) { index[0] = bind.Length - 1; amount[0] = 1; amount[1] = amount[2] = amount[3] = 0; sum = 1; }
                 if (sum <= 1e-5f) { amount[0] = 1; sum = 1; }
                 weights[i] = new BoneWeight
                 {
@@ -167,6 +177,13 @@ namespace Ymi.PhotoStudio.Mmd
             mesh.uv2 = edge;
             mesh.boneWeights = weights;
             mesh.bindposes = bind;
+            if (soft.Length > 0)
+            {
+                restPositions = (Vector3[])positions.Clone(); restNormals = (Vector3[])normals.Clone();
+                this.positions = positions; this.normals = normals;
+                morphed = new Vector3[n];
+                mesh.MarkDynamic();
+            }
 
             // 輪郭線のある材質は、同じ面を後ろの番号のサブメッシュにも入れて後から描く
             var parts = new List<(int start, int count)>();
@@ -192,12 +209,12 @@ namespace Ymi.PhotoStudio.Mmd
                 shape[i] = -1;
                 var morph = model.morphs[i];
                 if (morph.type == MmdModel.MorphType.Flip) Warnings.Add($"{morph.name}: フリップモーフには対応していません。");
-                if (morph.type == MmdModel.MorphType.Impulse) Warnings.Add($"{morph.name}: インパルスモーフは物理が無いので動きません。");
+                if (morph.type == MmdModel.MorphType.Impulse) Warnings.Add($"{morph.name}: インパルスモーフには対応していません。");
                 if (morph.type == MmdModel.MorphType.Group && morph.group.Any(g => g.morph >= 0 && g.morph < model.morphs.Count && model.morphs[g.morph].type == MmdModel.MorphType.Group))
                     Warnings.Add($"{morph.name}: 入れ子のグループモーフは展開しません。");
                 if (morph.type != MmdModel.MorphType.Vertex) continue;
                 foreach (var o in morph.vertices)
-                    if (o.vertex >= 0 && o.vertex < vertexCount) delta[o.vertex] += Convert(o.offset);
+                    if (o.vertex >= 0 && o.vertex < vertexCount && model.vertices[o.vertex].deform < 3) delta[o.vertex] += Convert(o.offset);
                 shape[i] = mesh.blendShapeCount;
                 mesh.AddBlendShapeFrame("m" + i, 100, delta, null, null);
                 foreach (var o in morph.vertices)
@@ -298,7 +315,21 @@ namespace Ymi.PhotoStudio.Mmd
             motion != null && (motion.morphs.ContainsKey(morph.name) || motion.morphs.ContainsKey(morph.vmdName ?? morph.name));
 
         /// <summary>frame(30fps)の姿勢・表情にする。overrides は名前で指定する表情の値。</summary>
-        public void Pose(float frame, IDictionary<string, float> overrides = null)
+        /// <summary>剛体があるモデルで物理演算を使う。</summary>
+        public bool Physics = true;
+        public MmdSimSettings SimSettings = MmdSimSettings.Preset(0);
+        public bool PhysicsActive => Physics && Model.rigidBodies.Count > 0;
+        /// <summary>長い計算の進み具合を受け取る。false を返すと中断する。</summary>
+        public Func<float, bool> Progress;
+        /// <summary>時点ごとと慣らしの途中で確かめる。true を返すと計算をやめる。</summary>
+        public Func<bool> Cancel;
+        MmdPhysics physics;
+        /// <summary>直前の Pose で物理の結果を反映したか。</summary>
+        public bool PhysicsApplied { get; private set; }
+        VmdMotion simulatedMotion, simulatedFace;
+
+        /// <summary>指定フレームのモーフの強さを weight に入れ、ボーンモーフのずれを返す。</summary>
+        (Vector3 move, Quaternion turn)[] Morphs(float frame, IDictionary<string, float> overrides)
         {
             var morphs = Model.morphs;
             for (int i = 0; i < morphs.Count; i++)
@@ -327,8 +358,38 @@ namespace Ymi.PhotoStudio.Mmd
                     offsets[b.bone].turn = offsets[b.bone].turn * Quaternion.SlerpUnclamped(Quaternion.identity, b.turn, weight[i]);
                 }
             }
+            return offsets;
+        }
 
-            var pose = MmdPose.Evaluate(Skeleton, Motion, frame, false, 3, offsets);
+        public void Pose(float frame, IDictionary<string, float> overrides = null)
+        {
+            IBoneDriver driver = null;
+            PhysicsApplied = false;
+            if (PhysicsActive)
+            {
+                if (physics == null || simulatedMotion != Motion || simulatedFace != Face || !physics.Settings.Equals(SimSettings))
+                {
+                    if (physics == null) physics = new MmdPhysics(Model, Skeleton);
+                    physics.Invalidate();
+                    physics.Settings = SimSettings;
+                    simulatedMotion = Motion;
+                    simulatedFace = Face;
+                }
+                // 物理の計算には overrides(一時的な表情の指定)を使わない
+                var tick = Mathf.CeilToInt(Mathf.Max(0, frame) * MmdPhysics.TicksPerFrame);
+                var ready = physics.Prepare(tick, (t, d) =>
+                {
+                    var f = t / (float)MmdPhysics.TicksPerFrame;
+                    return MmdPose.Evaluate(Skeleton, Motion, f, false, 3, Morphs(f, null), d);
+                }, Progress, Cancel);
+                if (ready) driver = physics.At(frame);
+                PhysicsApplied = ready;
+                if (physics.Warning != null && !Warnings.Contains(physics.Warning)) Warnings.Add(physics.Warning);
+            }
+
+            var morphs = Model.morphs;
+            var offsets = Morphs(frame, overrides);
+            var pose = MmdPose.Evaluate(Skeleton, Motion, frame, false, 3, offsets, driver);
             for (int i = 0; i < Skeleton.bones.Count && i < bones.Length; i++)
             {
                 bones[i].localPosition = Convert(pose.position[i]);
@@ -337,12 +398,74 @@ namespace Ymi.PhotoStudio.Mmd
 
             for (int i = 0; i < morphs.Count; i++)
                 if (shape[i] >= 0) renderer.SetBlendShapeWeight(shape[i], weight[i] * 100);
+            DeformSoft();
             MoveUv();
             Shade(frame);
 
             var visible = true;
             if (Motion.properties.Count > 0) visible = Motion.properties[MmdCurve.Index(Motion.properties, frame, k => k.frame)].visible;
             renderer.enabled = visible;
+        }
+
+        /// <summary>SDEF(球面変形)とQDEF(デュアルクォータニオン)を、ボーンの姿勢から計算する。</summary>
+        void DeformSoft()
+        {
+            if (soft.Length == 0) return;
+            foreach (var i in soft) morphed[i] = restPositions[i];
+            for (int m = 0; m < Model.morphs.Count; m++)
+            {
+                if (Model.morphs[m].type != MmdModel.MorphType.Vertex || weight[m] == 0) continue;
+                foreach (var o in Model.morphs[m].vertices)
+                    if (o.vertex >= 0 && o.vertex < morphed.Length && Model.vertices[o.vertex].deform >= 3)
+                        morphed[o.vertex] += Convert(o.offset) * weight[m];
+            }
+            var count = Model.bones.Count;
+            int Bone(int index) => index >= 0 && index < count ? index : 0;
+            Vector3 Move(int b, Vector3 p) => bones[b].localPosition + bones[b].localRotation * (p - Convert(Model.bones[b].position));
+            foreach (var i in soft)
+            {
+                var v = Model.vertices[i];
+                var p = morphed[i];
+                Quaternion turn;
+                if (v.deform == 3 && count > 0)
+                {
+                    int a = Bone(v.bones[0]), b = Bone(v.bones[1]);
+                    float w0 = Mathf.Clamp01(v.weights[0]), w1 = 1 - w0;
+                    // 球面ブレンドスキニング(Kavan・Žára 2005): 回転は球面補間し、回転中心 C は線形に混ぜる。
+                    // PMX の R0・R1 による中心の補正は使わない(MMD 本体とは曲げた部分が少し違う可能性がある)
+                    var c = Convert(v.sdefC);
+                    turn = Quaternion.Slerp(bones[a].localRotation, bones[b].localRotation, w1);
+                    positions[i] = turn * (p - c) + Move(a, c) * w0 + Move(b, c) * w1;
+                }
+                else if (count > 0)
+                {
+                    Vector4 real = Vector4.zero, dual = Vector4.zero, first = Vector4.zero;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        var w = v.weights[k];
+                        if (w <= 0) continue;
+                        var b = Bone(v.bones[k]);
+                        var q = bones[b].localRotation;
+                        var t = Move(b, Vector3.zero);
+                        var d = new Quaternion(t.x, t.y, t.z, 0) * q;
+                        var rv = new Vector4(q.x, q.y, q.z, q.w);
+                        if (first == Vector4.zero) first = rv;
+                        else if (Vector4.Dot(first, rv) < 0) w = -w;
+                        real += rv * w;
+                        dual += new Vector4(d.x, d.y, d.z, d.w) * (0.5f * w);
+                    }
+                    var length = real.magnitude;
+                    if (length < 1e-6f) { positions[i] = p; continue; }
+                    real /= length; dual /= length;
+                    turn = new Quaternion(real.x, real.y, real.z, real.w);
+                    var moved = new Quaternion(dual.x, dual.y, dual.z, dual.w) * Quaternion.Inverse(turn);
+                    positions[i] = turn * p + new Vector3(moved.x, moved.y, moved.z) * 2;
+                }
+                else continue;
+                normals[i] = turn * restNormals[i];
+            }
+            mesh.vertices = positions;
+            mesh.normals = normals;
         }
 
         void MoveUv()
