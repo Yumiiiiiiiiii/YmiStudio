@@ -4,6 +4,14 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      allow_removal:
+        description: 公開中の版を一覧から取り下げる場合だけ有効にする
+        type: boolean
+        default: false
+  # Hair Fitter など別リポジトリの公開を一覧に反映する
+  schedule:
+    - cron: "17 3 * * *"
 permissions:
   contents: read
 concurrency:
@@ -51,12 +59,23 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build listing from all releases
+        env:
+          ALLOW_REMOVAL: ${{ inputs.allow_removal }}
         run: |
+          set -euo pipefail
           mkdir -p releases
-          for tag in $(gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName'); do
-            gh release download "$tag" --pattern "com.ymii.ymi-studio-*.zip" --dir releases
+          for entry in $(python -c 'import sys; sys.path.insert(0, "scripts"); import build_listing as b; print(*(k + ":" + v for k, v in b.PACKAGES.items()))'); do
+            id="${entry%%:*}"; repo="${entry#*:}"
+            # 一覧の取得に失敗したら、空のまま公開せずここで止める
+            tags="$(gh release list -R "$repo" --exclude-drafts --limit 100 --json tagName --jq '.[].tagName')"
+            for tag in $tags; do
+              gh release download "$tag" -R "$repo" --pattern "$id-*.zip" --dir releases
+            done
           done
-          python scripts/build_listing.py releases site/index.json
+          curl -fsSL https://yumiiiiiiiiii.github.io/YmiStudio/index.json -o previous.json
+          flags=""
+          if [ "${ALLOW_REMOVAL:-}" = "true" ]; then flags="--allow-removal"; fi
+          python scripts/build_listing.py releases site/index.json --previous previous.json $flags
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

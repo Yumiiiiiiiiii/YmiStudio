@@ -55,7 +55,7 @@ footer{border-top:1px solid var(--line);padding-block:28px;color:var(--muted);fo
 <body>
 <header class="wrap">
   <b>Ymi Studio</b>
-  <nav><a href="#install">導入</a><a href="#works">作例</a><a href="#features">できること</a><a href="#mcp">AI操作</a><a href="#help">困ったとき</a><a href="https://github.com/Yumiiiiiiiiii/YmiStudio">GitHub</a></nav>
+  <nav><a href="#install">導入</a><a href="#works">作例</a><a href="#features">できること</a><a href="#hair-fitter">Hair Fitter</a><a href="#mcp">AI操作</a><a href="#help">困ったとき</a><a href="https://github.com/Yumiiiiiiiiii/YmiStudio">GitHub</a></nav>
 </header>
 <main class="wrap">
   <div class="hero">
@@ -78,10 +78,11 @@ footer{border-top:1px solid var(--line);padding-block:28px;color:var(--muted);fo
     <p>対象は Unity 2022.3 のプロジェクトです。リポジトリURL:</p>
     <pre>https://yumiiiiiiiiii.github.io/YmiStudio/index.json</pre>
     <div class="two">
-      <div class="card"><h3>VCC</h3><ol><li>「VCCに追加する」を押す。開かないときは Settings → Packages → Add Repository にURLを貼る</li><li>プロジェクトの Manage Project で Ymi Studio を追加する</li></ol></div>
-      <div class="card"><h3>ALCOM</h3><ol><li>Resources(または Packages)→ Repositories → Add Repository にURLを貼る</li><li>プロジェクトのパッケージ一覧で Ymi Studio を追加する</li></ol></div>
+      <div class="card"><h3>VCC</h3><ol><li>「VCCに追加する」を押す。開かないときは Settings → Packages → Add Repository にURLを貼る</li><li>プロジェクトの Manage Project で Ymi Studio / Ymi Hair Fitter を追加する</li></ol></div>
+      <div class="card"><h3>ALCOM</h3><ol><li>Resources(または Packages)→ Repositories → Add Repository にURLを貼る</li><li>プロジェクトのパッケージ一覧で Ymi Studio / Ymi Hair Fitter を追加する</li></ol></div>
     </div>
-    <p>公開中の版: <span id="versions">読み込み中</span>。<a href="https://github.com/Yumiiiiiiiiii/YmiStudio/releases">変更点を読む</a></p>
+    <p>リポジトリの追加は1回で、両方のパッケージが選べます。片方だけでも使えます。</p>
+    <p>Ymi Studio の公開中の版: <span id="versions">読み込み中</span>。<a href="https://github.com/Yumiiiiiiiiii/YmiStudio/releases">変更点を読む</a></p>
   </section>
 
   <section id="features">
@@ -91,6 +92,24 @@ footer{border-top:1px solid var(--line);padding-block:28px;color:var(--muted);fo
       <div class="card"><h3>動画</h3><p>タイムラインとキーフレーム、カメラワーク、音声。FFmpegがあれば mp4 / webm で出力します。</p></div>
       <div class="card"><h3>MMD</h3><p>VMD のモーション・表情・カメラ・ライトと VPD を読み込み、Humanoidの体格に合わせて変換します。剛体物理とPMXの表示には対応していません。</p></div>
     </div>
+  </section>
+
+  <section id="hair-fitter">
+    <h2>Ymi Hair Fitter(非対応の髪型を合わせる)</h2>
+    <p>別のアバター向けの髪型を、装着先の頭の形に合わせてメッシュとボーンごと変形する Unity 拡張です。Ymi Studio とは別のパッケージで、単独で使えます。元のアセットは変更しません。</p>
+    <div class="grid">
+      <div class="card"><h3>形に合わせる</h3><p>頭の形を解析し、位置・大きさ・局所の変形と貫通の補正を行います。元の対応アバターがあると精度が上がります。</p></div>
+      <div class="card"><h3>機能を保つ</h3><p>ボーンウェイト、BlendShape、PhysBone とコライダーを引き継ぎます。NDMF があればビルド時の非破壊適用もできます。</p></div>
+      <div class="card"><h3>AI操作(任意)</h3><p>Ymi Studio も入っている場合だけ、MCP に髪型の計算・適用・検査のツールが加わります。</p></div>
+    </div>
+    <ul>
+      <li>対応: Unity 2022.3 / VRChat SDK Avatars 3.7 以上(動作確認は 3.10.7)。NDMF は任意</li>
+      <li>公開中の版: <span id="hair-versions">読み込み中</span></li>
+      <li>使い方: <code>Tools &gt; Ymi Hair Fitter</code> で装着先と髪型を指定して「自動フィッティング」</li>
+      <li>生成したメッシュは <code>Assets/YmiGenerated/HairFitter/</code> に保存され、更新や削除をしても残ります</li>
+      <li>主な制限: 元対応アバターがないと頭の形への変形は行わず、位置と倍率だけを推定します。確認できた頭の形はまだ少数です</li>
+    </ul>
+    <p><a href="https://github.com/Yumiiiiiiiiii/YmiHairFitter">GitHub と説明</a> / <a href="https://github.com/Yumiiiiiiiiii/YmiHairFitter/blob/main/Packages/com.ymi.hair-fitter/CHANGELOG.md">更新履歴</a> / <a href="https://github.com/Yumiiiiiiiiii/YmiHairFitter/blob/main/Packages/com.ymi.hair-fitter/Documentation~/KNOWN_ISSUES.md">既知の問題</a></p>
   </section>
 
   <section id="works">
@@ -177,8 +196,9 @@ document.querySelector("[data-copy]").addEventListener("click", async e => {
   catch { b.textContent = "下のURLを選んでコピーしてください"; }
 });
 fetch("index.json").then(r => r.ok ? r.json() : Promise.reject()).then(j => {
-  document.getElementById("versions").textContent = Object.keys(j.packages["com.ymii.ymi-studio"].versions).reverse().join("、");
-}).catch(() => document.getElementById("versions").textContent = "GitHubのReleasesを参照");
+  for (const [id, element] of [["com.ymii.ymi-studio", "versions"], ["com.ymi.hair-fitter", "hair-versions"]])
+    document.getElementById(element).textContent = Object.keys(j.packages[id]?.versions ?? {}).reverse().join("、") || "GitHubのReleasesを参照";
+}).catch(() => ["versions", "hair-versions"].forEach(id => document.getElementById(id).textContent = "GitHubのReleasesを参照"));
 if (matchMedia("(prefers-reduced-motion: reduce)").matches) { const v = document.querySelector("video"); v.removeAttribute("autoplay"); v.pause(); }
 </script>
 </body>
