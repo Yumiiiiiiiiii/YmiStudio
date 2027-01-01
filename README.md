@@ -38,4 +38,4 @@ python -m unittest discover -s scripts -p "test_*.py"
 Unity tests are in `Packages/com.ymii.ymi-studio/Tests` (add the package to `testables` in a project's manifest).
 
 ## License
-MIT for the code. No avatar data, models, motions, audio or third-party shaders are included. The demo video and images under `site/media` show the author's own avatar; they are **not** covered by the MIT license and may not be reused. Not affiliated with VRChat.
+MIT for the code. No avatar data, models, motions, audio or third-party shaders are included. The demo video and images under `site/media` show the avatar [Yueno by ChipieRupi](https://chipierupi.booth.pm/items/9475368) (©ChipieRupi), which is not made by the author of this tool; they are **not** covered by the MIT license and may not be reused. Not affiliated with VRChat.
