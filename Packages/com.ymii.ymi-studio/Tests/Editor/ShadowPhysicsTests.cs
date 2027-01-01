@@ -12,7 +12,7 @@ namespace Ymi.PhotoStudio.Tests
     {
         static GameObject FindAvatar()
         {
-            var avatar = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p)
+            var avatar = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p == System.Environment.GetEnvironmentVariable("YMI_TEST_AVATAR") ? 0 : 1).ThenBy(p => p)
                 .Select(AssetDatabase.LoadAssetAtPath<GameObject>)
                 .FirstOrDefault(g => g != null && AvatarRig.Validate(g) == null &&
                     g.GetComponentsInChildren<MonoBehaviour>(true).Any(m => m != null && m.GetType().Name == "VRCPhysBone"));
@@ -251,7 +251,7 @@ namespace Ymi.PhotoStudio.Tests
 
         static GameObject HairShadowAvatar()
         {
-            var avatar = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p)
+            var avatar = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p == System.Environment.GetEnvironmentVariable("YMI_TEST_AVATAR") ? 0 : 1).ThenBy(p => p)
                 .Select(AssetDatabase.LoadAssetAtPath<GameObject>)
                 .FirstOrDefault(g => g != null && AvatarRig.Validate(g) == null && g.GetComponentsInChildren<Renderer>(true)
                     .Any(r => r.sharedMaterials.Any(m => m != null && m.name.Contains("HairShadow"))));
@@ -287,15 +287,43 @@ namespace Ymi.PhotoStudio.Tests
         [Test]
         public void BangsReliefIsProportional()
         {
-            using (var s = FaceSession())
+            // アバターごとの前髪の影は照明次第で顔にほとんど出ないので、見える影用メッシュを自分で置く
+            var go = Object.Instantiate(FindAvatar());
+            var material = new Material(Shader.Find("Sprites/Default")) { name = "TestHairShadow", color = new Color(0.8f, 0, 0, 1) };
+            try
             {
-                var none = Pixels(s);
-                s.State.face.bangs = 1;
-                var full = Pixels(s);
-                s.State.face.bangs = 0.05f;
-                var little = Pixels(s);
-                Assert.Greater(Changed(none, full), 50);
-                Assert.Less(Changed(none, little), Changed(none, full) / 2);
+                var head = go.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Head);
+                var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Object.DestroyImmediate(quad.GetComponent<Collider>());
+                quad.name = "TestHairShadow";
+                quad.transform.SetPositionAndRotation(head.position + new Vector3(0, 0.07f, 0.2f), Quaternion.Euler(0, 180, 0));
+                quad.transform.localScale = Vector3.one * 0.08f;
+                quad.transform.SetParent(head, true);
+                quad.GetComponent<Renderer>().sharedMaterial = material;
+                using (var s = new StudioSession())
+                {
+                    s.SetActor(0, go);
+                    s.State.post.dof = 0;
+                    Framing.ApplyPreset(s.State.camera, "face");
+                    s.Apply(1);
+                    Assert.IsTrue(s.Parts(0).Any(p => p.category == PartCategory.HairShadow && p.renderer.name == "TestHairShadow"));
+                    var none = Pixels(s);
+                    s.State.face.bangs = 1;
+                    var full = Pixels(s);
+                    s.State.face.bangs = 0.05f;
+                    var little = Pixels(s);
+                    // 線形色空間では弱い変化でも多くの画素が動くので、画素数ではなく差の合計で比べる
+                    long Difference(Color32[] a, Color32[] b) => a.Select((c, i) => (long)(Mathf.Abs(c.r - b[i].r) + Mathf.Abs(c.g - b[i].g) + Mathf.Abs(c.b - b[i].b))).Sum();
+                    Assert.Greater(Changed(none, full), 200);
+                    Assert.Greater(Difference(none, little), 0);
+                    Assert.Less(Difference(none, little), Difference(none, full) / 2);
+                }
+                Assert.AreEqual(1f, material.color.a, "元の材質は変えない");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(material);
             }
         }
 
@@ -304,11 +332,15 @@ namespace Ymi.PhotoStudio.Tests
         {
             using (var s = FaceSession())
             {
+                // 作った直後の1枚目は縁の数画素の被り具合が後の描画と違うので、比較には2枚目以降を使う
+                Pixels(s, CaptureMode.Transparent);
                 var plain = Pixels(s, CaptureMode.Transparent);
                 s.State.face.brightness = 1;
                 var lit = Pixels(s, CaptureMode.Transparent);
                 Assert.Greater(Changed(plain, lit), 100);
-                Assert.AreEqual(0, plain.Where((c, i) => Mathf.Abs(c.a - lit[i].a) > 3).Count(), "顔ライトで透過の度合いが変わりました");
+                var off = Enumerable.Range(0, plain.Length).Where(i => Mathf.Abs(plain[i].a - lit[i].a) > 3).ToArray();
+                Assert.AreEqual(0, off.Length, "顔ライトで透過の度合いが変わりました: " + string.Join(" / ",
+                    off.Take(6).Select(i => $"({i % 256},{i / 256}) {plain[i]} -> {lit[i]}")));
             }
         }
 

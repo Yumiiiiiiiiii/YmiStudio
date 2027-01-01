@@ -50,6 +50,7 @@ namespace Ymi.PhotoStudio.Mcp
                 if (p.options != null) s["enum"] = new JArray(p.options);
                 if (p.min.HasValue) s["minimum"] = p.min;
                 if (p.max.HasValue) s["maximum"] = p.max;
+                if (p.type == "strings") { s["type"] = "array"; s["items"] = new JObject { ["type"] = "string" }; s["minItems"] = 1; s["maxItems"] = 32; }
                 if (p.type == "array") { s["items"] = new JObject { ["type"] = "number" }; s["minItems"] = 3; s["maxItems"] = 3; }
                 properties[p.name] = s;
             }
@@ -87,6 +88,7 @@ namespace Ymi.PhotoStudio.Mcp
                     : p.type == "boolean" ? v.Type == JTokenType.Boolean
                     : p.type == "integer" ? v.Type == JTokenType.Integer
                     : p.type == "number" ? v.Type == JTokenType.Integer || v.Type == JTokenType.Float
+                    : p.type == "strings" ? v is JArray list && list.Count >= 1 && list.Count <= 32 && list.All(x => x.Type == JTokenType.String && ((string)x).Length <= 128)
                     : p.type == "array" ? v is JArray a && a.Count == 3 && a.All(x => (x.Type == JTokenType.Integer || x.Type == JTokenType.Float) && Finite((double)x))
                     : v.Type == JTokenType.Object;
                 if (!ok) throw new ToolError("invalid_argument", $"引数 {p.name} の型が違います({p.type} が必要)。");

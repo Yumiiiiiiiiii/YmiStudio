@@ -573,6 +573,38 @@ namespace Ymi.PhotoStudio.Mcp
                 }
                 catch (InvalidDataException e) { throw new ToolError("invalid_file", e.Message); }
             }, S("path", "YmiPhotoStudioData からの相対パス、または許可フォルダ内の絶対パス", true)),
+            T("mmd_native_capture", Access.Capture, "PMX/PMDをアバターを介さずに表示した画像を返す(MMD Native。物理演算なし。MMD本体との一致は未検証)。motion/face/cameraMotion はVMD。", a =>
+            {
+                string Optional(string key) => string.IsNullOrEmpty(a.Str(key)) ? null : PathGuard.Read(a.Str(key));
+                var path = PathGuard.Read(a.Str("model"));
+                var width = a.Int("width", 768);
+                var height = a.Int("height", 768);
+                try
+                {
+                    using (var viewer = MmdViewer.Open(path))
+                    {
+                        var motion = Optional("motion");
+                        if (motion != null) viewer.Motion = Path.GetExtension(motion).ToLowerInvariant() == ".vpd" ? VpdReader.Read(motion) : VmdReader.Read(motion);
+                        var face = Optional("face");
+                        if (face != null) viewer.Face = VmdReader.Read(face);
+                        var cameraMotion = Optional("cameraMotion");
+                        if (cameraMotion != null) viewer.CameraMotion = VmdReader.Read(cameraMotion);
+                        viewer.Yaw = a.Num("yaw");
+                        viewer.Pitch = a.Num("pitch");
+                        viewer.Zoom = a.Num("zoom", 1);
+                        var frame = a.Num("frame");
+                        viewer.Pose(frame);
+                        var image = viewer.Render(frame, width, height);
+                        var result = ToolResult.Of(new { viewer.Model.name, frame, lastFrame = viewer.LastFrame, physics = false, warnings = viewer.Warnings.Take(20) });
+                        try { result.image = image.EncodeToPNG(); }
+                        finally { UnityEngine.Object.DestroyImmediate(image); }
+                        return result;
+                    }
+                }
+                catch (InvalidDataException e) { throw new ToolError("invalid_file", e.Message); }
+            }, S("model", "PMX/PMD(YmiPhotoStudioData からの相対パス、または許可フォルダ内の絶対パス)", true), S("motion", "モーションVMD/VPD"), S("face", "表情VMD"),
+               S("cameraMotion", "カメラVMD。無ければ全身が入る位置"), N("frame", "フレーム(30fps)", 0, 1000000), I("width", "横幅", 64, 2048), I("height", "高さ", 64, 2048),
+               N("yaw", "カメラVMDが無いときの水平の向き(度)", -180, 180), N("pitch", "同じく上下の向き(度)", -89, 89), N("zoom", "同じく距離の倍率", 0.05, 20)),
             T("mmd_import", Access.Capture, "VMD/VPD/PMX/PMD/音声を読み込み、中身に応じて割り当てる。slot=face/lip で表情・リップとして扱う。", a =>
             {
                 var actor = a.Int("actor");
@@ -617,9 +649,10 @@ namespace Ymi.PhotoStudio.Mcp
                 c.offsetSeconds = a.Num("offsetSeconds", c.offsetSeconds);
                 if (a.Has("offset")) c.offset = a.Vec("offset");
                 if (a.Has("targetOffset")) c.targetOffset = a.Vec("targetOffset");
+                if (a.Has("original")) c.mode = a.Flag("original") ? MmdCameraMode.Original : MmdCameraMode.Adjusted;
                 Window.MmdSeek(a.Num("seconds", 0));
                 return new ToolResult { data = JObject.Parse(JsonUtility.ToJson(c)) };
-            }, B("enabled", "VMDカメラを使う"), N("height", "高さm", -2, 2), N("distance", "距離の倍率", 0.2, 5), N("fov", "画角の倍率", 0.3, 3),
+            }, B("enabled", "VMDカメラを使う"), B("original", "true で原作どおり(高さ・距離・画角などの補正を使わない)"), N("height", "高さm", -2, 2), N("distance", "距離の倍率", 0.2, 5), N("fov", "画角の倍率", 0.3, 3),
                 N("smoothing", "平滑化(秒)", 0, 2), N("offsetSeconds", "開始のずれ", -600, 600), V("offset", "全体のずらし"), V("targetOffset", "注視点のずらし"), N("seconds", "確認する時刻", 0, 3600)),
             T("mmd_get_mapping", Access.Read, "モーションのモーフがどのBlendShapeに対応するか。未対応は targets が空。", a =>
             {

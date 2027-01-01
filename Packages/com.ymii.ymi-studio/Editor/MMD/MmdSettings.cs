@@ -23,6 +23,7 @@ namespace Ymi.PhotoStudio.Mmd
         public float armSpread;                      // 腕を外側へ開く角度(度)
         public bool limitJoints = true;              // 肩・首・頭の回り過ぎを抑える
         public float morphStrength = 1f;
+        public bool relaxedHands = true;             // 指のキーがない手は、脱力した形にする
     }
 
     [Serializable] public class MorphTarget { public string shape; public float weight = 1f; }

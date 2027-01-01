@@ -17,6 +17,10 @@ namespace Ymi.PhotoStudio.Mmd
             public int parent = -1, append = -1;
             public float appendRatio;
             public bool appendRotate, appendMove;
+            public string vmdName;
+            public int layer;
+            public bool afterPhysics, localAppend;
+            public MmdSkeleton.Ik ik;
         }
 
         public sealed class Vertex
@@ -25,6 +29,7 @@ namespace Ymi.PhotoStudio.Mmd
             public Vector2 uv;
             public int[] bones = { 0, 0, 0, 0 };
             public float[] weights = { 1, 0, 0, 0 };
+            public float edgeScale = 1;
         }
 
         public sealed class Material
@@ -33,7 +38,37 @@ namespace Ymi.PhotoStudio.Mmd
             public Color diffuse = Color.white;
             public bool doubleSided;
             public int indexCount;
+            public Color ambient = new Color(0.4f, 0.4f, 0.4f), specular = Color.black, edgeColor = Color.black;
+            public float specularPower, edgeSize;
+            public bool edge;
+            public string sphere, toon;
+            public int sphereMode;             // 1=乗算 2=加算
+            public int sharedToon = -1;        // MMD付属のトゥーン番号(画像は同梱できないので色を作る)
         }
+
+        public enum MorphType { Group = 0, Vertex = 1, Bone = 2, Uv = 3, Material = 8, Flip = 9, Impulse = 10 }
+
+        public sealed class MaterialOffset
+        {
+            public int material;                 // -1 はすべて
+            public bool add;
+            public Vector4 diffuse, edgeColor, texture, sphere, toon;
+            public Vector3 specular, ambient;
+            public float power, edgeSize;
+        }
+
+        public sealed class Morph
+        {
+            public string name, vmdName;
+            public MorphType type;
+            public readonly List<(int morph, float ratio)> group = new List<(int, float)>();
+            public readonly List<(int vertex, Vector3 offset)> vertices = new List<(int, Vector3)>();
+            public readonly List<(int bone, Vector3 move, Quaternion turn)> bones = new List<(int, Vector3, Quaternion)>();
+            public readonly List<(int vertex, Vector2 offset)> uvs = new List<(int, Vector2)>();
+            public readonly List<MaterialOffset> materials = new List<MaterialOffset>();
+        }
+
+        public readonly List<Morph> morphs = new List<Morph>();
 
         public sealed class VertexMorph { public string name; public readonly List<(int vertex, Vector3 offset)> offsets = new List<(int, Vector3)>(); }
 
@@ -76,15 +111,51 @@ namespace Ymi.PhotoStudio.Mmd
         /// <summary>リターゲットの元にする骨格。腕の下がりはモデルから測る。</summary>
         public MmdSkeleton Skeleton()
         {
+            var s = BuildSkeleton();
+            if (s.Find("左足") < 0 || s.LegLength < 0.1f) throw new InvalidDataException("脚のボーン(左足・左ひざ・左足首)がありません。");
+            return s;
+        }
+
+        /// <summary>脚の無いモデル(小物・ステージ)にも使える骨格。</summary>
+        public MmdSkeleton BuildSkeleton()
+        {
             var s = new MmdSkeleton();
             foreach (var b in bones) s.Add(b.name, b.parent, b.position, b.append, b.appendRatio, b.appendRotate, b.appendMove);
+            // 壊れた参照(範囲外・親子の循環)は外してから使う
+            var n = s.bones.Count;
+            for (int i = 0; i < n; i++)
+            {
+                var bone = s.bones[i];
+                var source = bones[i];
+                bone.vmdName = source.vmdName;
+                bone.layer = source.layer;
+                bone.afterPhysics = source.afterPhysics;
+                bone.localAppend = source.localAppend;
+                if (bone.parent < -1 || bone.parent >= n) bone.parent = -1;
+                if (bone.append < -1 || bone.append >= n) bone.append = -1;
+                var chain = source.ik;
+                if (chain != null && chain.target >= 0 && chain.target < n && chain.links.Length > 0 && chain.links.All(l => l.bone >= 0 && l.bone < n))
+                {
+                    bone.ik = chain;
+                    s.HasIk = true;
+                }
+                s.bones[i] = bone;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var steps = 0;
+                for (var p = s.bones[i].parent; p >= 0 && steps <= n; p = s.bones[p].parent) steps++;
+                if (steps <= n) continue;
+                var bone = s.bones[i];
+                bone.parent = -1;
+                s.bones[i] = bone;
+            }
             var arm = s.Find("左腕"); var elbow = s.Find("左ひじ");
             if (arm >= 0 && elbow >= 0)
             {
                 var d = s.bones[elbow].rest - s.bones[arm].rest;
                 s.armAngle = Mathf.Atan2(-d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
             }
-            if (s.Find("左足") < 0 || s.LegLength < 0.1f) throw new InvalidDataException("脚のボーン(左足・左ひざ・左足首)がありません。");
             return s;
         }
 
@@ -153,7 +224,7 @@ namespace Ymi.PhotoStudio.Mmd
                     for (int k = 0; k < 4; k++) v.weights[k] = F(r);
                     if (type == 4) sdef = true;
                 }
-                Skip(r, 4);   // エッジ倍率
+                v.edgeScale = F(r);
                 m.vertices.Add(v);
             }
             if (sdef) m.warnings.Add("SDEF/QDEFの頂点は通常のスキニング(BDEF)に置き換えました。ねじれる関節の形が元と異なります。");
@@ -169,14 +240,23 @@ namespace Ymi.PhotoStudio.Mmd
                 Text();
                 var d = V4(r);
                 material.diffuse = new Color(d.x, d.y, d.z, d.w);
-                Skip(r, 12 + 4 + 12);
-                material.doubleSided = (r.ReadByte() & 1) != 0;
-                Skip(r, 16 + 4);
-                var texture = Index(ti);
-                material.texture = texture >= 0 && texture < textures.Count ? textures[texture] : null;
-                Index(ti);
-                r.ReadByte();                          // 環境テクスチャの合成方法
-                if (r.ReadByte() == 0) Index(ti); else r.ReadByte();
+                var specular = V3(r);
+                material.specular = new Color(specular.x, specular.y, specular.z);
+                material.specularPower = F(r);
+                var ambient = V3(r);
+                material.ambient = new Color(ambient.x, ambient.y, ambient.z);
+                var flags = r.ReadByte();
+                material.doubleSided = (flags & 0x01) != 0;
+                material.edge = (flags & 0x10) != 0;
+                if ((flags & 0xE0) != 0) m.warnings.Add($"{material.name}: 頂点色・点・線の描画には対応していません。");
+                var edge = V4(r);
+                material.edgeColor = new Color(edge.x, edge.y, edge.z, edge.w);
+                material.edgeSize = F(r);
+                string TextureName(int index) => index >= 0 && index < textures.Count ? textures[index] : null;
+                material.texture = TextureName(Index(ti));
+                material.sphere = TextureName(Index(ti));
+                material.sphereMode = r.ReadByte();
+                if (r.ReadByte() == 0) material.toon = TextureName(Index(ti)); else material.sharedToon = r.ReadByte();
                 Text();
                 material.indexCount = r.ReadInt32();
                 m.materials.Add(material);
@@ -184,12 +264,15 @@ namespace Ymi.PhotoStudio.Mmd
 
             for (int i = 0, n = Count(r, r.ReadInt32(), 20); i < n; i++)
             {
-                var bone = new Bone { name = MmdText.Normalize(Text()) };
+                var original = Text();
+                var bone = new Bone { name = MmdText.Normalize(original), vmdName = MmdText.VmdName(original) };
                 Text();
                 bone.position = V3(r);
                 bone.parent = Index(bi);
-                Skip(r, 4);
+                bone.layer = r.ReadInt32();
                 var flags = r.ReadUInt16();
+                bone.afterPhysics = (flags & 0x1000) != 0;
+                bone.localAppend = (flags & 0x0080) != 0;
                 if ((flags & 0x0001) != 0) Index(bi); else Skip(r, 12);
                 if ((flags & 0x0300) != 0)
                 {
@@ -203,38 +286,66 @@ namespace Ymi.PhotoStudio.Mmd
                 if ((flags & 0x2000) != 0) Skip(r, 4);
                 if ((flags & 0x0020) != 0)
                 {
-                    Index(bi); Skip(r, 8);
-                    for (int k = 0, links = Count(r, r.ReadInt32(), 1); k < links; k++)
+                    var ik = new MmdSkeleton.Ik { target = Index(bi) };
+                    ik.iterations = Mathf.Clamp(r.ReadInt32(), 0, 255);
+                    ik.limit = F(r);
+                    var links = Count(r, r.ReadInt32(), 1);
+                    if (links > 64) throw new InvalidDataException("モデルが壊れています(IKのリンクが多すぎます)。");
+                    ik.links = new MmdSkeleton.Link[links];
+                    for (int k = 0; k < links; k++)
                     {
-                        Index(bi);
-                        if (r.ReadByte() != 0) Skip(r, 24);
+                        var link = new MmdSkeleton.Link { bone = Index(bi) };
+                        link.limited = r.ReadByte() != 0;
+                        if (link.limited) { link.min = V3(r); link.max = V3(r); }
+                        ik.links[k] = link;
                     }
+                    bone.ik = ik;
                 }
                 m.bones.Add(bone);
             }
 
             for (int i = 0, n = Count(r, r.ReadInt32(), 10); i < n; i++)
             {
-                var name = MmdText.Normalize(Text());
+                var original = Text();
+                var name = MmdText.Normalize(original);
                 Text();
                 r.ReadByte();
                 var type = r.ReadByte();
                 var count = Count(r, r.ReadInt32(), 1);
                 m.morphNames.Add(name);
+                var morph = new Morph { name = name, vmdName = MmdText.VmdName(original), type = (MorphType)type };
                 var vertexMorph = type == 1 ? new VertexMorph { name = name } : null;
                 for (int k = 0; k < count; k++)
                 {
                     switch (type)
                     {
-                        case 0: case 9: Index(moi); Skip(r, 4); break;
-                        case 1: vertexMorph.offsets.Add((VertexIndex(), V3(r))); break;
-                        case 2: Index(bi); Skip(r, 28); break;
-                        case 3: case 4: case 5: case 6: case 7: VertexIndex(); Skip(r, 16); break;
-                        case 8: Index(mi); Skip(r, 1 + 112); break;
+                        case 0: case 9: morph.group.Add((Index(moi), F(r))); break;
+                        case 1:
+                            var offset = (VertexIndex(), V3(r));
+                            vertexMorph.offsets.Add(offset);
+                            morph.vertices.Add(offset);
+                            break;
+                        case 2:
+                            var bone = Index(bi);
+                            var move = V3(r);
+                            var q = V4(r);
+                            var turn = new Quaternion(q.x, q.y, q.z, q.w);
+                            morph.bones.Add((bone, move, q.sqrMagnitude < 1e-6f ? Quaternion.identity : turn.normalized));
+                            break;
+                        case 3: var uv = VertexIndex(); var shift = V4(r); morph.uvs.Add((uv, new Vector2(shift.x, shift.y))); break;
+                        case 4: case 5: case 6: case 7: VertexIndex(); Skip(r, 16); break;   // 追加UVは使わない
+                        case 8:
+                            var target = new MaterialOffset { material = Index(mi), add = r.ReadByte() == 1 };
+                            target.diffuse = V4(r); target.specular = V3(r); target.power = F(r); target.ambient = V3(r);
+                            target.edgeColor = V4(r); target.edgeSize = F(r);
+                            target.texture = V4(r); target.sphere = V4(r); target.toon = V4(r);
+                            morph.materials.Add(target);
+                            break;
                         case 10: Index(ri); Skip(r, 25); break;
                         default: throw new InvalidDataException("未対応のモーフ種類です: " + type);
                     }
                 }
+                m.morphs.Add(morph);
                 if (vertexMorph != null) m.vertexMorphs.Add(vertexMorph);
             }
             if (version > 2.05f) m.warnings.Add("PMX 2.1の拡張(SoftBodyなど)は読み込みません。");
@@ -255,7 +366,7 @@ namespace Ymi.PhotoStudio.Mmd
                 var v = new Vertex { position = V3(r), normal = V3(r), uv = V2(r) };
                 v.bones[0] = r.ReadUInt16(); v.bones[1] = r.ReadUInt16();
                 v.weights[0] = r.ReadByte() / 100f; v.weights[1] = 1 - v.weights[0];
-                r.ReadByte();
+                v.edgeScale = r.ReadByte() != 0 ? 0 : 1;   // 1 はこの頂点の輪郭線なし
                 m.vertices.Add(v);
             }
             for (int i = 0, n = Count(r, r.ReadInt32(), 2); i < n; i++) m.indices.Add(r.ReadUInt16());
@@ -263,7 +374,15 @@ namespace Ymi.PhotoStudio.Mmd
             {
                 var d = V4(r);
                 var material = new Material { name = "material" + i, diffuse = new Color(d.x, d.y, d.z, d.w) };
-                Skip(r, 4 + 12 + 12 + 1 + 1);
+                material.specularPower = F(r);
+                var specular = V3(r);
+                material.specular = new Color(specular.x, specular.y, specular.z);
+                var ambient = V3(r);
+                material.ambient = new Color(ambient.x, ambient.y, ambient.z);
+                var toonIndex = r.ReadByte();
+                material.sharedToon = toonIndex == 255 ? -1 : toonIndex;
+                material.edge = r.ReadByte() != 0;
+                material.edgeSize = 1;
                 material.indexCount = r.ReadInt32();
                 var texture = MmdText.Fixed(r.ReadBytes(20)).Split('*')[0];
                 material.texture = string.IsNullOrEmpty(texture) || texture.EndsWith(".sph") || texture.EndsWith(".spa") ? null : texture;
@@ -299,9 +418,16 @@ namespace Ymi.PhotoStudio.Mmd
                     if (category == 0) baseOffsets.Add(vertex);
                     else if (vertex >= 0 && vertex < baseOffsets.Count) morph.offsets.Add((baseOffsets[vertex], offset));
                 }
-                if (category != 0) { m.morphNames.Add(name); m.vertexMorphs.Add(morph); }
+                if (category != 0)
+                {
+                    m.morphNames.Add(name);
+                    m.vertexMorphs.Add(morph);
+                    var full = new Morph { name = name, vmdName = name, type = MorphType.Vertex };
+                    full.vertices.AddRange(morph.offsets);
+                    m.morphs.Add(full);
+                }
             }
-            m.warnings.Add("PMDの付与・IK設定・剛体は読み込みません。");
+            m.warnings.Add("PMDの付与・IK設定・剛体は読み込みません。PMDを直接表示するときは、足IKのモーションで脚が動きません。");
             return m;
         }
     }

@@ -3,12 +3,16 @@ using UnityEngine;
 
 namespace Ymi.PhotoStudio.Mmd
 {
+    /// <summary>Adjusted はアバター向けの補正をかける。Original は VMD の値のまま(長さの単位換算だけ行う)。</summary>
+    public enum MmdCameraMode { Adjusted = 0, Original = 1 }
+
     /// <summary>カメラVMDと、その上に重ねる補正。元のデータは変えない。</summary>
     [Serializable]
     public class MmdCameraSettings
     {
         public string path = "";                 // 空なら使わない
         public bool enabled = true;
+        public MmdCameraMode mode;
         public float offsetSeconds;              // VMDの開始をずらす
         public float scale;                      // 1 MMD単位の長さ(m)。0 はアバターの脚の長さから決める
         public float height;                     // 上下の補正(m)
@@ -31,6 +35,7 @@ namespace Ymi.PhotoStudio.Mmd
             public Vector3 position, euler;
             public float fov;            // 縦の画角(度)
             public bool orthographic;
+            public float orthoSize;      // 平行投影のときの縦の半分(m)。MMDの見え方の近似
         }
 
         struct Sample { public Vector3 target, angles; public float distance, fov; public bool orthographic; }
@@ -68,13 +73,19 @@ namespace Ymi.PhotoStudio.Mmd
         public static View? Evaluate(VmdMotion motion, MmdCameraSettings s, double seconds, float avatarScale, float aspect)
         {
             if (motion == null || motion.cameras.Count == 0) return null;
+            if (s.mode == MmdCameraMode.Original)
+                s = new MmdCameraSettings
+                {
+                    mode = s.mode, scale = s.scale, offsetSeconds = s.offsetSeconds,
+                    keepAboveFloor = false, minDistance = 0, fitVertical = false,
+                };
             var frame = Mathf.Max(0, (float)((seconds + s.offsetSeconds) * VmdMotion.Fps));
             var k = Smoothed(motion, frame, s.smoothing * VmdMotion.Fps);
             var scale = s.scale > 0 ? s.scale : avatarScale > 0 ? avatarScale : DefaultScale;
 
             var turn = Quaternion.Euler(-k.angles.x * Mathf.Rad2Deg, -k.angles.y * Mathf.Rad2Deg, -k.angles.z * Mathf.Rad2Deg);
             var distance = k.distance;
-            var fov = Mathf.Clamp(k.fov * s.fov, 1, 120);
+            var fov = Mathf.Clamp(k.fov * s.fov, 1, s.mode == MmdCameraMode.Original ? 170 : 120);
             // 目の位置と向きをMMD座標で作ってからUnityへ180度回す
             var rotation = Quaternion.Euler(0, 180, 0) * turn;
             var target = MmdRetarget.Convert(k.target) * scale + s.offset + s.targetOffset + Vector3.up * s.height;
@@ -87,7 +98,8 @@ namespace Ymi.PhotoStudio.Mmd
             if (s.targetOffset != Vector3.zero && (target - position).sqrMagnitude > 1e-6f)
                 rotation = Quaternion.LookRotation(target - position, rotation * Vector3.up);
             if (s.keepAboveFloor) position.y = Mathf.Max(0.05f, position.y);
-            return new View { position = position, euler = rotation.eulerAngles, fov = fov, orthographic = k.orthographic };
+            return new View { position = position, euler = rotation.eulerAngles, fov = fov, orthographic = k.orthographic,
+                orthoSize = Mathf.Max(0.01f, Mathf.Abs(distance) * scale * Mathf.Tan(fov * Mathf.Deg2Rad * 0.5f)) };
         }
 
         /// <summary>縦の画角から、このスタジオの焦点距離(センサー基準)へ換算する。</summary>

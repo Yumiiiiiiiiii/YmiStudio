@@ -51,6 +51,7 @@ namespace Ymi.PhotoStudio
 
         public static readonly List<CameraMove> Moves = new List<CameraMove>
         {
+            M("gentle_push", "そっと寄る", 12, S(0, 2, 1.38f, 0.73f), S(0, 2, 1.18f, 0.76f)),
             M("zoom_in", "ゆっくりズームイン", 5, S(0, 3, 3.4f, 0.55f), S(0, 3, 2.1f, 0.68f)),
             M("zoom_out", "ゆっくりズームアウト", 5, S(0, 3, 1.5f, 0.82f), S(0, 3, 3.6f, 0.54f)),
             M("feet_to_face", "足元から顔へ", 5, S(0, 4, 1.5f, 0.12f), S(0, 0, 1.3f, 0.86f)),

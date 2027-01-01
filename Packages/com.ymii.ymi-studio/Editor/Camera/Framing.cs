@@ -51,6 +51,7 @@ namespace Ymi.PhotoStudio
             var def = Get(state.framing);
             float top = float.MinValue, bottom = float.MaxValue;
             var keep = new List<Vector3>();   // 横方向にも必ず収める点
+            var hands = new List<Vector3>();  // 手は袖や指先のぶん余白を多めに取る
 
             foreach (var rig in rigs)
             {
@@ -83,7 +84,8 @@ namespace Ymi.PhotoStudio
                 foreach (var b in new[] { HumanBodyBones.LeftMiddleDistal, HumanBodyBones.RightMiddleDistal, HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
                 {
                     var t = rig.Bone(b);
-                    if (t != null && t.position.y >= cut) keep.Add(t.position);
+                    // 自撮りはカメラを持って伸ばした腕まで収めると顔が小さくなるので、顔の近くの手だけ残す
+                    if (t != null && t.position.y >= cut && (def.id != "selfie" || (t.position - head).magnitude < u * 1.8f)) hands.Add(t.position);
                 }
             }
 
@@ -126,6 +128,11 @@ namespace Ymi.PhotoStudio
                 var v = inverse * (p - target);
                 distance = Mathf.Max(distance, -v.z + Mathf.Abs(v.x) / (tanH * 0.94f));
             }
+            foreach (var p in hands)
+            {
+                var v = inverse * (p - target);
+                distance = Mathf.Max(distance, -v.z + Mathf.Abs(v.x) / (tanH * 0.86f));
+            }
             if (full || rigs.Count > 1)
             {
                 // 髪や衣装の端まで入れる。上下の端も遠近を考慮する
@@ -144,6 +151,8 @@ namespace Ymi.PhotoStudio
                 distance = Mathf.Max(distance, -crown.z + Mathf.Abs(crown.y) / (tanV * 0.97f) + 0.05f);
             }
 
+            // 傾けた構図は角が切れやすいので少し引く
+            distance *= 1 + Mathf.Abs(Mathf.Sin(state.roll * Mathf.Deg2Rad)) * 0.6f;
             var zoomed = distance / Mathf.Max(0.1f, state.zoom);
             // 横に広がって引いた場合は、下端を揃えるために注視点を上げない
             var viewHeight = 2 * distance * tanV;

@@ -29,7 +29,7 @@ namespace Ymi.PhotoStudio
         }
 
         /// <summary>a→b を w で混ぜて rig に書く。足は滑らないように脚IKで合わせ直す。</summary>
-        public static void Blend(AvatarRig rig, BoneSnapshot a, BoneSnapshot b, float w, bool footLock)
+        public static void Blend(AvatarRig rig, BoneSnapshot a, BoneSnapshot b, float w, bool footLock, System.Func<HumanBodyBones, float> perBone = null)
         {
             var root = rig.Root.transform;
             root.SetPositionAndRotation(Vector3.Lerp(a.rootPosition, b.rootPosition, w), Quaternion.Slerp(a.rootRotation, b.rootRotation, w));
@@ -37,7 +37,7 @@ namespace Ymi.PhotoStudio
             for (int i = 0; i < a.rotations.Length; i++)
             {
                 var t = rig.Bone((HumanBodyBones)i);
-                if (t != null) t.localRotation = Quaternion.Slerp(a.rotations[i], b.rotations[i], w);
+                if (t != null) t.localRotation = Quaternion.Slerp(a.rotations[i], b.rotations[i], perBone?.Invoke((HumanBodyBones)i) ?? w);
             }
             rig.Bone(HumanBodyBones.Hips).localPosition = Vector3.Lerp(a.hips, b.hips, w);
             if (!footLock) return;
@@ -49,8 +49,13 @@ namespace Ymi.PhotoStudio
         {
             var move = new Vector2(b.x - a.x, b.z - a.z).magnitude;
             Vector3 target;
-            // ほとんど動かない足はその場に固定し、動く足は一歩として持ち上げる
-            if (move < 0.04f) target = w < 0.999f ? a : b;
+            // 動かない足は固定。少しだけ動く足は途中で小さく踏み直し、大きく動く足は一歩として持ち上げる
+            if (move < 0.005f) target = Vector3.Lerp(a, b, w);
+            else if (move < 0.04f)
+            {
+                var step = Mathf.SmoothStep(0, 1, (w - 0.25f) * 2);
+                target = Vector3.Lerp(a, b, step) + Vector3.up * (Mathf.Sin(Mathf.PI * step) * 0.012f);
+            }
             else target = Vector3.Lerp(a, b, w) + Vector3.up * (Mathf.Sin(Mathf.PI * w) * Mathf.Min(0.06f, move * 0.3f));
             PoseSolver.ReachLeg(rig, right, target, Quaternion.Slerp(ra, rb, w));
         }

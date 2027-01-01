@@ -93,7 +93,7 @@ namespace Ymi.PhotoStudio.Tests
             Assert.That(Content.Templates.Count, Is.GreaterThanOrEqualTo(20));
             Assert.That(Content.Moves.Count, Is.GreaterThanOrEqualTo(20));
             CollectionAssert.AllItemsAreUnique(MotionLibrary.All.Select(m => m.id));
-            var poses = new HashSet<string>(PoseLibrary.All.Select(x => x.id));
+            var poses = new HashSet<string>(PoseLibrary.All.Select(x => x.id)) { PoseLibrary.MotionBase };
             foreach (var m in MotionLibrary.All) foreach (var k in m.keys) Assert.IsTrue(poses.Contains(k.pose), m.id + ": " + k.pose);
             var duos = new HashSet<string>(PoseLibrary.Duos.Select(d => d.id));
             foreach (var d in DuoMotions.All) foreach (var s in d.steps) Assert.IsTrue(duos.Contains(s.pose), d.id + ": " + s.pose);

@@ -321,6 +321,19 @@ namespace Ymi.PhotoStudio
 
         public Transform Bone(HumanBodyBones b) => bones.TryGetValue(b, out var t) ? t : null;
 
+        Dictionary<Transform, Quaternion> restLocal;
+
+        /// <summary>初期姿勢でのローカル回転。</summary>
+        public Quaternion RestLocal(Transform t)
+        {
+            if (restLocal == null)
+            {
+                restLocal = new Dictionary<Transform, Quaternion>();
+                foreach (var p in rest) if (p.t != null) restLocal[p.t] = p.r;
+            }
+            return restLocal.TryGetValue(t, out var r) ? r : t.localRotation;
+        }
+
         public void ResetPose()
         {
             foreach (var p in rest)

@@ -59,6 +59,22 @@ namespace Ymi.PhotoStudio.Tests
             options?.Invoke(a.mmd);
         }
 
+        [Test]
+        public void HandsWithoutFingerKeysAreRelaxed()
+        {
+            var path = Write(MmdSample.Motion(), "fingers");
+            Quaternion Index(bool relaxed)
+            {
+                var result = Quaternion.identity;
+                WithRig((session, rig) => result = rig.Bone(HumanBodyBones.RightIndexProximal).localRotation,
+                    actor => Mmd(actor, path, 0, x => x.relaxedHands = relaxed));
+                return result;
+            }
+            Assert.IsFalse(MmdSample.Motion().bones.Keys.Any(k => k.Contains("指")), "サンプルに指のキーはない");
+            var d = Quaternion.Inverse(Index(false)) * Index(true);
+            Assert.Greater(2 * Mathf.Atan2(new Vector3(d.x, d.y, d.z).magnitude, Mathf.Abs(d.w)) * Mathf.Rad2Deg, 5f);
+        }
+
         static Vector3 P(AvatarRig r, HumanBodyBones b) => r.Bone(b).position;
         static Vector3 Dir(AvatarRig r, HumanBodyBones a, HumanBodyBones b) => (P(r, b) - P(r, a)).normalized;
 
@@ -119,6 +135,104 @@ namespace Ymi.PhotoStudio.Tests
             var keys = MmdSample.Camera().cameras;
             Assert.AreEqual(-38, MmdCurve.Camera(keys, 119.5f).distance, 1e-3f);
             Assert.AreEqual(-22, MmdCurve.Camera(keys, 120).distance, 1e-3f);
+        }
+
+        [Test]
+        public void DuplicateFrameKeepsTheLaterKey()
+        {
+            var m = Motion(("センター", 5, Vector3.up, Quaternion.identity), ("センター", 0, Vector3.zero, Quaternion.identity),
+                ("センター", 5, Vector3.right, Quaternion.identity));
+            var keys = VmdReader.Read(VmdWriter.Write(m)).bones["センター"];
+            Assert.AreEqual(2, keys.Count);
+            Assert.AreEqual(Vector3.right, keys[1].position);
+        }
+
+        [Test]
+        public void LongBoneNamesMatchTheTruncatedVmdName()
+        {
+            const string name = "左スカート前外側の先";   // Shift-JIS で20バイト
+            var s = new MmdSkeleton { HasIk = false };
+            s.Add(name, null, Vector3.zero);
+            var bone = s.bones[0];
+            bone.vmdName = MmdText.VmdName(name);
+            s.bones[0] = bone;
+            var turn = Quaternion.Euler(0, 40, 0);
+            var motion = Motion((MmdText.VmdName(name), 0, Vector3.zero, turn));
+            Assert.AreNotEqual(name, bone.vmdName);
+            Assert.Less(Quaternion.Angle(turn, MmdPose.Evaluate(s, motion, 0, false, 0).rotation[0]), 0.01f);
+        }
+
+        [Test]
+        public void CyclicAppendDoesNotHang()
+        {
+            var s = new MmdSkeleton();
+            s.Add("a", -1, Vector3.zero, 1, 1, true, false);
+            s.Add("b", 0, Vector3.up, 0, 1, true, false);
+            var pose = MmdPose.Evaluate(s, Motion(("a", 0, Vector3.zero, Quaternion.Euler(0, 10, 0))), 0, false, 2);
+            Assert.AreEqual(2, pose.rotation.Length);
+        }
+
+        /// <summary>根元・もも・ひざ・足首・足IK。ひざは PMX と同じく X 軸の負の向きだけに曲がる。付与先はももを写す。</summary>
+        static MmdSkeleton IkLeg()
+        {
+            var s = new MmdSkeleton();
+            s.Add("root", null, Vector3.zero);
+            s.Add("もも", "root", new Vector3(0, 10, 0));
+            s.Add("ひざ", "もも", new Vector3(0, 5, -0.15f));   // 実際のモデルと同じく、ひざは少し前(-Z)
+            s.Add("足首", "ひざ", new Vector3(0, 0, 0));
+            s.Add("足IK", "root", new Vector3(0, 0, 0));
+            s.Add("ももD", "root", new Vector3(0, 10, 0), "もも", 1, true);
+            var d = s.bones[5]; d.layer = 1; s.bones[5] = d;
+            var goal = s.bones[4];
+            goal.ik = new MmdSkeleton.Ik
+            {
+                target = 3, iterations = 40, limit = 1f,
+                links = new[]
+                {
+                    new MmdSkeleton.Link { bone = 2, limited = true, min = new Vector3(-Mathf.PI, 0, 0), max = new Vector3(-0.5f * Mathf.Deg2Rad, 0, 0) },
+                    new MmdSkeleton.Link { bone = 1 },
+                },
+            };
+            s.bones[4] = goal;
+            s.HasIk = true;
+            return s;
+        }
+
+        [Test]
+        public void PmxIkReachesTheGoalAndKeepsTheKneeDirection()
+        {
+            foreach (var goal in new[] { new Vector3(0, 3, 0), new Vector3(0, 1, -3), new Vector3(2, 2, 1) })
+            {
+                var pose = MmdPose.Evaluate(IkLeg(), Motion(("足IK", 0, goal, Quaternion.identity)), 0, false, 1);
+                Assert.Less(Vector3.Distance(goal, pose.position[3]), 0.15f, goal.ToString());
+                var knee = Quaternion.Inverse(pose.rotation[1]) * pose.rotation[2];
+                Assert.Less(Mathf.DeltaAngle(0, knee.eulerAngles.x), 0.01f, "ひざは片側にだけ曲がる " + goal);
+                Assert.Less(Quaternion.Angle(pose.rotation[1], pose.rotation[5]), 0.1f, "付与はIKの回転も写す " + goal);
+            }
+        }
+
+        [Test]
+        public void PmxIkCanBeSwitchedOffByTheMotion()
+        {
+            var motion = Motion(("足IK", 0, new Vector3(0, 3, 0), Quaternion.identity));
+            var off = new PropertyKey();
+            off.ik["足IK"] = false;
+            motion.properties.Add(off);
+            var pose = MmdPose.Evaluate(IkLeg(), motion, 0, false, 0);
+            Assert.Less(Vector3.Distance(Vector3.zero, pose.position[3]), 1e-3f);
+        }
+
+        [Test]
+        public void OriginalCameraIgnoresAvatarAdjustments()
+        {
+            var motion = MmdSample.Camera();
+            var plain = MmdCamera.Evaluate(motion, new MmdCameraSettings { fitVertical = false }, 0, 0, 9f / 16).Value;
+            var original = MmdCamera.Evaluate(motion, new MmdCameraSettings
+            {
+                mode = MmdCameraMode.Original, height = 1, distance = 2, fov = 1.5f, offset = Vector3.one, smoothing = 1,
+            }, 0, 0, 9f / 16).Value;
+            Assert.Less(Vector3.Distance(plain.position, original.position), 1e-4f);
+            Assert.AreEqual(plain.fov, original.fov, 1e-4f);
         }
 
         [Test]

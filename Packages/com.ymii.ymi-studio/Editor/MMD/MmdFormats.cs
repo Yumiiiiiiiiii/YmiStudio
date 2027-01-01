@@ -78,6 +78,16 @@ namespace Ymi.PhotoStudio.Mmd
             return ShiftJis.GetString(bytes, 0, end < 0 ? bytes.Length : end);
         }
 
+        /// <summary>VMD に書かれる名前(Shift-JIS で先頭15バイト)。長い名前のボーンはこれで照合する。</summary>
+        public static string VmdName(string original) => Truncated(original, 15);
+
+        public static string Truncated(string original, int size)
+        {
+            var bytes = ShiftJis.GetBytes(original ?? "");
+            if (bytes.Length > size) Array.Resize(ref bytes, size);
+            return Normalize(Fixed(bytes));
+        }
+
         /// <summary>全角の英数字(ＩＫ、１など)と半角を同じ名前にそろえる。</summary>
         public static string Normalize(string name) => (name ?? "").Normalize(NormalizationForm.FormKC).Trim();
     }
@@ -150,14 +160,24 @@ namespace Ymi.PhotoStudio.Mmd
                 }
 
                 // キーの並びは保証されないので時刻順にする
-                foreach (var list in m.bones.Values) list.Sort((a, b) => a.frame.CompareTo(b.frame));
-                foreach (var list in m.morphs.Values) list.Sort((a, b) => a.frame.CompareTo(b.frame));
-                m.cameras.Sort((a, b) => a.frame.CompareTo(b.frame));
-                m.lights.Sort((a, b) => a.frame.CompareTo(b.frame));
-                m.shadows.Sort((a, b) => a.frame.CompareTo(b.frame));
-                m.properties.Sort((a, b) => a.frame.CompareTo(b.frame));
+                // 同じフレームのキーは、ファイルで後にある方を残す
+                foreach (var list in m.bones.Values) Order(list, k => k.frame);
+                foreach (var list in m.morphs.Values) Order(list, k => k.frame);
+                Order(m.cameras, k => k.frame);
+                Order(m.lights, k => k.frame);
+                Order(m.shadows, k => k.frame);
+                Order(m.properties, k => k.frame);
                 return m;
             }
+        }
+
+        static void Order<T>(List<T> keys, Func<T, int> frame)
+        {
+            var sorted = keys.OrderBy(frame).ToList();   // OrderBy は安定
+            keys.Clear();
+            foreach (var key in sorted)
+                if (keys.Count > 0 && frame(keys[keys.Count - 1]) == frame(key)) keys[keys.Count - 1] = key;
+                else keys.Add(key);
         }
 
         /// <summary>区間の件数。後ろの区間は省略されていてもよい。件数が残りのサイズを超えたら壊れている。</summary>

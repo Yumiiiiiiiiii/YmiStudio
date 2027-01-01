@@ -56,16 +56,20 @@ namespace Ymi.PhotoStudio
         {
             var w = GetWindow<StudioWindow>();
             w.titleContent = new GUIContent("Ymi Studio");
-            w.minSize = new Vector2(900, 600);
+            w.minSize = MinWindow;
             w.Show();
             return w;
         }
+
+        static readonly Vector2 MinWindow = new Vector2(480, 420);
 
         [NonSerialized] bool dropRegistered;
 
         void OnEnable()
         {
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
+            minSize = MinWindow;
+            if (!layoutLoaded) { layoutLoaded = true; LoadLayout(LayoutKey); }
             session = new StudioSession();
             if (!string.IsNullOrEmpty(stateJson)) JsonUtility.FromJsonOverwrite(stateJson, session.State);
             committed = JsonUtility.ToJson(session.State);
@@ -75,6 +79,7 @@ namespace Ymi.PhotoStudio
         void OnDisable()
         {
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+            SaveLayout(LayoutKey);
             DisposeVideo();
             DisconnectAll();
             EditorApplication.update -= Tick;
@@ -98,50 +103,28 @@ namespace Ymi.PhotoStudio
             var root = rootVisualElement;
             root.Clear();
             root.AddToClassList("root");
-            if (!dropRegistered) { dropRegistered = true; RegisterMmdDrop(root); }
+            if (!dropRegistered)
+            {
+                // ルートは作り直されないので、登録は一度だけ
+                dropRegistered = true;
+                RegisterMmdDrop(root);
+                root.RegisterCallback<DragUpdatedEvent>(_ =>
+                {
+                    if (DragAndDrop.objectReferences.OfType<GameObject>().Any() || DragAndDrop.paths.Length > 0)
+                        DragAndDrop.visualMode = DragAndDropVisualMode.Copy;
+                });
+                root.RegisterCallback<DragPerformEvent>(OnDrop);
+            }
             var script = AssetDatabase.GetAssetPath(MonoScript.FromScriptableObject(this));
             var sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(Path.GetDirectoryName(script).Replace('\\', '/') + "/studio.uss");
             if (sheet != null) root.styleSheets.Add(sheet);
+            bodyRoot = null;
+            root.Query(className: "tabs").ForEach(t => t.RemoveFromHierarchy());
+            foreach (LayoutClass c in Enum.GetValues(typeof(LayoutClass))) root.RemoveFromClassList("layout-" + c.ToString().ToLowerInvariant());
             if (videoMode) { BuildVideoGUI(root); return; }
 
             root.Add(BuildToolbar());
-
-            var body = new VisualElement();
-            body.AddToClassList("body");
-            root.Add(body);
-
-            var tabs = new VisualElement();
-            tabs.AddToClassList("tabs");
-            foreach (var (id, name) in Tabs)
-            {
-                var b = new Button(() => SelectTab(id)) { text = name, name = "tab-" + id };
-                b.AddToClassList("tab");
-                tabs.Add(b);
-            }
-            body.Add(tabs);
-
-            var horizontal = new TwoPaneSplitView(1, 320, TwoPaneSplitViewOrientation.Horizontal) { viewDataKey = "yps-h" };
-            horizontal.AddToClassList("grow");
-            body.Add(horizontal);
-
-            var vertical = new TwoPaneSplitView(1, 190, TwoPaneSplitViewOrientation.Vertical) { viewDataKey = "yps-v" };
-            vertical.Add(BuildPreview());
-            vertical.Add(BuildStrip());
-            horizontal.Add(vertical);
-
-            detailRoot = new VisualElement();
-            detailRoot.AddToClassList("detail");
-            detail = new ScrollView();
-            detail.AddToClassList("grow");
-            detailRoot.Add(detail);
-            horizontal.Add(detailRoot);
-
-            root.RegisterCallback<DragUpdatedEvent>(_ =>
-            {
-                if (DragAndDrop.objectReferences.OfType<GameObject>().Any() || DragAndDrop.paths.Length > 0)
-                    DragAndDrop.visualMode = DragAndDropVisualMode.Copy;
-            });
-            root.RegisterCallback<DragPerformEvent>(OnDrop);
+            BuildBody(root);
 
             SelectTab(tab);
             RequestRender();
@@ -151,6 +134,7 @@ namespace Ymi.PhotoStudio
         {
             var bar = new VisualElement();
             bar.AddToClassList("toolbar");
+            secondary.Clear();
 
             avatarField = new ObjectField("アバター") { objectType = typeof(GameObject), allowSceneObjects = true };
             avatarField.AddToClassList("avatar-field");
@@ -163,15 +147,19 @@ namespace Ymi.PhotoStudio
             secondField.value = avatars.Count > 1 ? avatars[1] : null;
             secondField.RegisterValueChangedCallback(e => SetAvatar(1, e.newValue as GameObject));
             bar.Add(secondField);
+            secondary.Add(secondField);
 
             Controls.Button(bar, "動画", () => SetVideoMode(true), "今の状態から動画を作る(写真の設定は残ります)");
-            Controls.Button(bar, "保存", SaveProjectDialog, "撮影セットをプロジェクトファイルに保存 (Ctrl+S)");
-            Controls.Button(bar, "読込", LoadProjectDialog, "撮影セットを読み込む");
+            secondary.Add(Controls.Button(bar, "保存", SaveProjectDialog, "撮影セットをプロジェクトファイルに保存 (Ctrl+S)"));
+            secondary.Add(Controls.Button(bar, "読込", LoadProjectDialog, "撮影セットを読み込む"));
             Controls.Button(bar, "↶", Undo, "元に戻す (Ctrl+Z)");
             Controls.Button(bar, "↷", Redo, "やり直す (Ctrl+Y)");
-            Controls.Button(bar, "編集ビュー", () => PhotoSceneView.Open(), "UnityのSceneViewと同じ操作で配置・ポーズ・撮影カメラを調整");
-            Controls.Button(bar, "EXメニュー", () => ExMenuWindow.Open(), "Play Modeで衣装やギミックをExpressions Menuから操作");
-            Controls.Button(bar, "リセット", ResetAll, "設定を初期状態に戻す(アバター本体は変わりません)");
+            secondary.Add(Controls.Button(bar, "編集ビュー", () => PhotoSceneView.Open(), "UnityのSceneViewと同じ操作で配置・ポーズ・撮影カメラを調整"));
+            secondary.Add(Controls.Button(bar, "EXメニュー", () => ExMenuWindow.Open(), "Play Modeで衣装やギミックをExpressions Menuから操作"));
+            secondary.Add(Controls.Button(bar, "リセット", ResetAll, "設定を初期状態に戻す(アバター本体は変わりません)"));
+            Controls.Button(bar, "一覧", ToggleStrip, "下のプリセット一覧を出す/隠す");
+            Controls.Button(bar, "設定", ToggleInspector, "右の設定パネルを出す/隠す");
+            Controls.Button(bar, "⋯", MoreMenu, "ワークスペース・レイアウト・そのほか");
 
             var names = PhotoExport.Sizes.Select(s => s.name).ToList();
             names.Add("カスタム");
@@ -204,19 +192,7 @@ namespace Ymi.PhotoStudio
             var area = new VisualElement();
             area.AddToClassList("preview-area");
 
-            var bar = new VisualElement();
-            bar.AddToClassList("preview-bar");
-            Controls.Toggle(bar, "三分割", gThirds, v => { gThirds = v; overlay.MarkDirtyRepaint(); });
-            Controls.Toggle(bar, "中央", gCenter, v => { gCenter = v; overlay.MarkDirtyRepaint(); });
-            Controls.Toggle(bar, "黄金比", gGolden, v => { gGolden = v; overlay.MarkDirtyRepaint(); });
-            Controls.Toggle(bar, "対角", gDiagonal, v => { gDiagonal = v; overlay.MarkDirtyRepaint(); });
-            Controls.Toggle(bar, "安全枠", gSafe, v => { gSafe = v; overlay.MarkDirtyRepaint(); });
-            Controls.Toggle(bar, "丸アイコン", gCircle, v => { gCircle = v; overlay.MarkDirtyRepaint(); });
-            Controls.Toggle(bar, "ハンドル", handles, v => { handles = v; overlay.MarkDirtyRepaint(); },
-                "手・足・頭の丸をドラッグしてポーズを調整");
-            Controls.Toggle(bar, "効果なし比較", compare, v => { compare = v; RequestRender(); }, "フィルターと効果を外した状態を表示");
-            Controls.Button(bar, "最大化", ToggleMaximize, "左右と下のパネルを隠す/戻す");
-            area.Add(bar);
+            area.Add(BuildViewBar());
 
             previewHost = new VisualElement { focusable = true };
             previewHost.AddToClassList("preview-host");
@@ -242,37 +218,11 @@ namespace Ymi.PhotoStudio
             previewHost.RegisterCallback<WheelEvent>(OnWheel);
             area.Add(previewHost);
 
-            status = new Label("左ドラッグ: 回り込み / 右・中ドラッグ: 移動 / ホイール: ズーム / Shift+ホイール: 焦点距離 / ダブルクリック: 構図に戻す");
+            status = new Label("表示: ホイールで拡大・中ドラッグで移動・ダブルクリックで全体表示 / カメラ: 左ドラッグで回り込み・右ドラッグで移動・Ctrl+ホイールで距離・Shift+ホイールで焦点距離");
             status.AddToClassList("status");
             area.Add(status);
+            area.RegisterCallback<AttachToPanelEvent>(_ => ApplyViewBackground());
             return area;
-        }
-
-        void ToggleMaximize()
-        {
-            maximizedPreview = !maximizedPreview;
-            var display = maximizedPreview ? DisplayStyle.None : DisplayStyle.Flex;
-            rootVisualElement.Q(className: "tabs").style.display = display;
-            var splits = rootVisualElement.Query<TwoPaneSplitView>().ToList();
-            foreach (var s in splits)
-                if (maximizedPreview) s.CollapseChild(1);
-                else s.UnCollapse();
-        }
-
-        void Layout()
-        {
-            if (previewHost == null) return;
-            var box = previewHost.contentRect;
-            if (float.IsNaN(box.width) || box.width < 10 || box.height < 10) return;
-            var aspect = export.width / (float)export.height;
-            var w = box.width - 8; var h = w / aspect;
-            if (h > box.height - 8) { h = box.height - 8; w = h * aspect; }
-            foreach (var e in new VisualElement[] { previewImage, overlay })
-            {
-                e.style.left = (box.width - w) / 2; e.style.top = (box.height - h) / 2;
-                e.style.width = w; e.style.height = h;
-                e.style.right = StyleKeyword.Auto; e.style.bottom = StyleKeyword.Auto;
-            }
         }
 
         // ---------------- 描画 ----------------
@@ -314,9 +264,17 @@ namespace Ymi.PhotoStudio
             previewHost.Q("use-selection").style.display = has ? DisplayStyle.None : DisplayStyle.Flex;
             if (!has) { previewImage.image = null; ReleasePreview(); return; }
 
-            var size = previewImage.layout.size * EditorGUIUtility.pixelsPerPoint * (highQuality ? 1f : 0.7f);
+            // 描画解像度は「画面に映る大きさ」で決め、書き出し解像度は超えない。撮影の解像度とは無関係
+            var size = previewImage.layout.size * EditorGUIUtility.pixelsPerPoint;
+            var popup = PreviewWindow.PixelSize;
+            if (popup.x > 0)
+            {
+                var k = Mathf.Min(popup.x / export.width, popup.y / export.height);
+                if (k * export.width > size.x) size = new Vector2(export.width, export.height) * k;
+            }
             if (float.IsNaN(size.x) || size.x < 16) return;
-            var scale = Mathf.Min(1f, 1600f / Mathf.Max(size.x, size.y));
+            var cap = highQuality ? 2560f : 1280f;
+            var scale = Mathf.Min(1f, Mathf.Min(cap / Mathf.Max(size.x, size.y), export.width / size.x)) * (highQuality ? 1f : 0.7f);
             var post = State.post;
             try
             {
@@ -329,6 +287,7 @@ namespace Ymi.PhotoStudio
                 previewImage.image = preview;
                 previewImage.MarkDirtyRepaint();
                 overlay.MarkDirtyRepaint();
+                PreviewWindow.RepaintAll();
                 if (session.Warnings.Count > 0) status.tooltip = string.Join("\n", session.Warnings);
             }
             catch (Exception e)
@@ -431,12 +390,7 @@ namespace Ymi.PhotoStudio
         {
             if (preview == null || e.target is Button) return;
             previewHost.Focus();
-            if (e.clickCount == 2 && e.button == 0)
-            {
-                Edit("camera-reset", () => Framing.ApplyPreset(State.camera, State.camera.framing));
-                RebuildDetail();
-                return;
-            }
+            if (e.clickCount == 2 && e.button == 0) { ResetView(); return; }
             dragButton = e.button;
             dragLast = e.position;
             dragHandle = -1;
@@ -459,6 +413,7 @@ namespace Ymi.PhotoStudio
             var delta = (Vector2)e.position - dragLast;
             dragLast = e.position;
             var height = Mathf.Max(1, overlay.contentRect.height);
+            if (dragButton == 2) { PanView(delta); return; }
             if (dragHandle >= 0) { DragHandle(Handles[dragHandle].bone, delta / height); return; }
             if (dragButton == 3) { DragPhysics(delta / height); return; }
             if (State.camera.locked) return;
@@ -486,19 +441,20 @@ namespace Ymi.PhotoStudio
             if (moved && (tab == "camera" || tab == "pose" || tab == "physbone" || tab == "collider")) RebuildDetail();
         }
 
+        // ホイールは表示の拡大。撮影カメラを変えるのは Ctrl(距離)と Shift(焦点距離)を押したときだけ
         void OnWheel(WheelEvent e)
         {
-            if (preview == null || State.camera.locked) return;
-            if (State.camera.free && !e.shiftKey)
+            if (preview == null) return;
+            var d = Mathf.Abs(e.delta.y) > Mathf.Abs(e.delta.x) ? e.delta.y : e.delta.x;   // Shift併用時は横スクロールとして届く
+            e.StopPropagation();
+            if (!e.shiftKey && !e.ctrlKey) { ZoomView(1 - Mathf.Clamp(d, -6, 6) * 0.04f, e.localMousePosition); return; }
+            if (State.camera.locked) return;
+            if (State.camera.free && e.ctrlKey)
             {
-                // 自由カメラのホイールは前後移動
-                var step = -(Mathf.Abs(e.delta.y) > Mathf.Abs(e.delta.x) ? e.delta.y : e.delta.x) * 0.05f;
-                Edit("camera-wheel", () => State.camera.position += Quaternion.Euler(State.camera.euler) * Vector3.forward * step);
-                e.StopPropagation();
+                // 自由カメラは前後移動
+                Edit("camera-wheel", () => State.camera.position += Quaternion.Euler(State.camera.euler) * Vector3.forward * (-d * 0.05f));
                 return;
             }
-            // Shift併用時は横スクロールとして届く
-            var d = Mathf.Abs(e.delta.y) > Mathf.Abs(e.delta.x) ? e.delta.y : e.delta.x;
             Edit("camera-wheel", () =>
             {
                 var c = State.camera;
@@ -506,7 +462,6 @@ namespace Ymi.PhotoStudio
                 else c.zoom = Mathf.Clamp(c.zoom * (1 - d * 0.02f), 0.2f, 6f);
             });
             if (tab == "camera") RebuildDetail();
-            e.StopPropagation();
         }
 
         void DragHandle(HumanBodyBones bone, Vector2 delta)

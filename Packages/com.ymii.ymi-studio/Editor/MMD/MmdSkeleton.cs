@@ -18,7 +18,23 @@ namespace Ymi.PhotoStudio.Mmd
             public int append;                   // 付与親。-1 はなし
             public float appendRatio;
             public bool appendRotate, appendMove;
+            public string vmdName;               // VMDでの名前(15バイトで切れたもの)
+            public int layer;                    // 変形階層
+            public bool afterPhysics, localAppend;
+            public Ik ik;
         }
+
+        public sealed class Ik
+        {
+            public int target, iterations;
+            public float limit;                  // 1回の回転の上限(ラジアン)
+            public Link[] links;
+        }
+
+        public struct Link { public int bone; public bool limited; public Vector3 min, max; }
+
+        /// <summary>PMX の IK を持つ骨格は、PMX の設定どおりに評価する。</summary>
+        public bool HasIk;
 
         public readonly List<Bone> bones = new List<Bone>();
         readonly Dictionary<string, int> index = new Dictionary<string, int>();
@@ -104,7 +120,7 @@ namespace Ymi.PhotoStudio.Mmd
     }
 
     /// <summary>ある時刻の元骨格の姿勢。回転はワールド(初期姿勢からの回転量)。</summary>
-    public sealed class MmdPose
+    public sealed partial class MmdPose
     {
         public MmdSkeleton skeleton;
         public Vector3[] position;
@@ -126,19 +142,24 @@ namespace Ymi.PhotoStudio.Mmd
         /// <summary>
         /// frame は30fps基準の小数フレーム。前のフレームに依存しないので、どの順で呼んでも同じになる。
         /// </summary>
-        public static MmdPose Evaluate(MmdSkeleton skeleton, VmdMotion motion, float frame, bool mirror, int ikMode)
+        public static MmdPose Evaluate(MmdSkeleton skeleton, VmdMotion motion, float frame, bool mirror, int ikMode,
+            (Vector3 move, Quaternion turn)[] offsets = null)
         {
             var n = skeleton.bones.Count;
             var pose = new MmdPose { skeleton = skeleton, position = new Vector3[n], rotation = new Quaternion[n] };
             var localPosition = new Vector3[n];
             var localRotation = new Quaternion[n];
             var done = new bool[n];
+            var visiting = new bool[n];          // 付与や親が循環する壊れたモデルで再帰し続けないように
+            for (int i = 0; i < n; i++) pose.rotation[i] = Quaternion.identity;
 
             for (int i = 0; i < n; i++)
             {
                 var name = skeleton.bones[i].name;
                 var source = mirror ? Swap(name) : name;
                 localRotation[i] = Quaternion.identity;
+                var cut = skeleton.bones[i].vmdName;
+                if (cut != null && !motion.bones.ContainsKey(source)) source = mirror ? Swap(cut) : cut;
                 if (motion.bones.TryGetValue(source, out var keys) && keys.Count > 0)
                 {
                     var (p, q) = MmdCurve.Bone(keys, frame);
@@ -146,12 +167,15 @@ namespace Ymi.PhotoStudio.Mmd
                     localPosition[i] = p;
                     localRotation[i] = q;
                 }
+                // ボーンモーフはキーの姿勢に重ねる
+                if (offsets != null) { localPosition[i] += offsets[i].move; localRotation[i] = localRotation[i] * offsets[i].turn; }
             }
 
             // 親と付与親が先に決まるように解く
             void World(int i, int depth)
             {
-                if (done[i] || depth > n) return;
+                if (done[i] || visiting[i] || depth > n) return;
+                visiting[i] = true;
                 var b = skeleton.bones[i];
                 if (b.append >= 0 && b.append < n && (b.appendRotate || b.appendMove))
                 {
@@ -174,7 +198,10 @@ namespace Ymi.PhotoStudio.Mmd
                 }
                 done[i] = true;
             }
-            for (int i = 0; i < n; i++) World(i, 0);
+            // ikMode 3 は MMD の決まり(表示・IKのキーで切らない限り IK は有効)。PMXの表示に使う
+            var modelRules = ikMode == 3 || skeleton.HasIk;
+            if (!modelRules)
+                for (int i = 0; i < n; i++) World(i, 0);
 
             PropertyKey property = null;
             if (motion.properties.Count > 0)
@@ -191,10 +218,33 @@ namespace Ymi.PhotoStudio.Mmd
                     if (property.ik.TryGetValue(other + "足IK", out var v)) on = v;
                     if (property.ik.TryGetValue(other + "つま先IK", out var t)) toe = t;
                 }
+                if (ikMode == 3)
+                {
+                    on = property == null || !property.ik.TryGetValue(prefix + "足IK", out var enabledFoot) || enabledFoot;
+                    toe = property == null || !property.ik.TryGetValue(prefix + "つま先IK", out var enabledToe) || enabledToe;
+                }
                 pose.footIk[side] = on && skeleton.Find(prefix + "足IK") >= 0;
                 pose.toeIk[side] = toe && skeleton.Find(prefix + "つま先IK") >= 0;
-                if (pose.footIk[side]) pose.SolveLeg(prefix, pose.toeIk[side]);
+                if (pose.footIk[side] && !modelRules) pose.SolveLeg(prefix, pose.toeIk[side]);
             }
+            if (modelRules)
+                pose.EvaluateModel(localPosition, localRotation, i =>
+                {
+                    var name = skeleton.bones[i].name;
+                    if (ikMode == 3)
+                    {
+                        // 表示・IKのキーの名前は20バイトで切れる
+                        if (property == null) return true;
+                        return property.ik.TryGetValue(name, out var v) || property.ik.TryGetValue(MmdText.Truncated(name, 20), out v) ? v : true;
+                    }
+                    for (int side = 0; side < 2; side++)
+                    {
+                        var prefix = side == 0 ? "左" : "右";
+                        if (name == prefix + "足IK") return pose.footIk[side];
+                        if (name == prefix + "つま先IK") return pose.toeIk[side];
+                    }
+                    return property == null || !property.ik.TryGetValue(mirror ? Swap(name) : name, out var enabled) || enabled;
+                });
             return pose;
         }
 

@@ -111,7 +111,7 @@ namespace Ymi.PhotoStudio.Tests
     public class SessionTests
     {
         static GameObject FindAvatar() =>
-            AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p)
+            AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p == System.Environment.GetEnvironmentVariable("YMI_TEST_AVATAR") ? 0 : 1).ThenBy(p => p)
                 .Select(AssetDatabase.LoadAssetAtPath<GameObject>)
                 .FirstOrDefault(g => g != null && AvatarRig.Validate(g) == null && g.GetComponentInChildren<SkinnedMeshRenderer>() != null);
 
@@ -197,7 +197,7 @@ namespace Ymi.PhotoStudio.Tests
     {
         static GameObject FindAvatar()
         {
-            var avatar = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p)
+            var avatar = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p == System.Environment.GetEnvironmentVariable("YMI_TEST_AVATAR") ? 0 : 1).ThenBy(p => p)
                 .Select(AssetDatabase.LoadAssetAtPath<GameObject>)
                 .FirstOrDefault(g => g != null && AvatarRig.Validate(g) == null && g.GetComponentInChildren<SkinnedMeshRenderer>() != null);
             if (avatar == null) Assert.Ignore("Humanoid prefab not found");

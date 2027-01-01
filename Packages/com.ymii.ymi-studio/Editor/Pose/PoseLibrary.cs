@@ -29,7 +29,7 @@ namespace Ymi.PhotoStudio
         static ArmSpec Paw(float x = 0.62f, float y = -0.62f) =>
             Arm(Anchor.Head, V(x, y, 0.72f), V(0.5f, -1, 0.1f), V(-0.25f, 0.8f, 0.55f), V(-0.15f, -0.35f, 0.92f), "paw");
         static ArmSpec ChestHeart() =>
-            Arm(Anchor.Chest, V(0.09f, 0.0f, 0.42f), V(1, -0.6f, 0), V(-0.75f, 0.55f, 0.15f), V(-0.3f, -0.55f, 0.8f), "heart_half");
+            Arm(Anchor.Chest, V(0.21f, 0.07f, 0.46f), V(1, -0.7f, 0), V(-0.85f, 0.35f, 0.15f), V(-0.15f, -0.55f, -0.82f), "heart_half");
         static ArmSpec Sway(float open) =>
             Arm(Anchor.Shoulder, V(open, -0.82f, 0.08f), V(0.3f, 0, -1), V(0.7f, -0.7f, 0.1f), V(0, -1, 0.1f), "relaxed");
 
@@ -53,7 +53,9 @@ namespace Ymi.PhotoStudio
         {
             // ---- 自然体 ----
             P("natural_stand", "自然な立ち姿", "自然体", "清楚 自然体 BOOTH", "smile", "full")
-                .Body(yaw: -8, head: V(0, 6, 3)).With(Down(), Down()).Legs(Weight(), Relaxed()),
+                .Body(yaw: 12, hips: V(0, 0, -5), spine: V(0, -3, 3), chest: V(0, -4, 3), head: V(2, -6, 7), hipsOffset: V(-0.035f, -0.008f, 0))
+                .With(Down(0.17f, 0.1f), Arm(Anchor.Shoulder, V(0.24f, -0.94f, -0.05f), V(0.6f, -0.1f, -0.8f), V(-0.05f, -1, 0.1f), V(-1, 0, 0.1f), "relaxed"))
+                .Legs(Weight(), Leg(-0.01f, 0, 0.13f).Knee(-0.18f, 0, 1).Turn(18)),
             P("contrapposto", "片足重心", "自然体", "自然体 清楚 SNS", "smile", "thigh")
                 .Body(yaw: 16, hips: V(0, 0, -6), spine: V(0, -5, 5), chest: V(0, -6, 3), head: V(2, -8, 7), hipsOffset: V(-0.05f, -0.01f, 0))
                 .With(Down(0.24f), OnHip()).Legs(Weight(), Relaxed()),
@@ -88,16 +90,16 @@ namespace Ymi.PhotoStudio
                 .With(Behind(), Behind()).Legs(Weight(), Relaxed()),
             P("shoulder_hand", "肩に手を添える", "自然体", "清楚 エモい", "serene", "bust")
                 .Body(yaw: 28, head: V(5, -18, -9))
-                .With(Down(), Arm(Anchor.Chest, V(-0.12f, 0.2f, 0.34f), V(0.7f, -1, 0.2f), V(-0.75f, 0.6f, -0.3f), V(-0.2f, -0.2f, -0.95f), "cheek")),
+                .With(Down(), Arm(Anchor.Chest, V(-0.08f, -0.02f, 0.32f), V(0.7f, -1, 0.2f), V(-0.75f, 0.6f, -0.3f), V(-0.2f, -0.2f, -0.95f), "cheek")),
 
             // ---- かわいい ----
             P("double_peace", "両手ピース", "かわいい", "かわいい 元気 SNS", "big_smile", "bust")
                 .Body(head: V(2, 0, 9), spine: V(0, 0, -3)).With(
-                    Arm(Anchor.Head, V(0.68f, -0.98f, 0.55f), V(0.4f, -1, 0.15f), V(0.14f, 1, 0.02f), V(-0.1f, 0, 1), "peace"),
-                    Arm(Anchor.Head, V(0.68f, -0.98f, 0.55f), V(0.4f, -1, 0.15f), V(0.14f, 1, 0.02f), V(-0.1f, 0, 1), "peace")),
+                    Arm(Anchor.Head, V(0.6f, -0.86f, 0.55f), V(0.25f, -1, 0.2f), V(0.12f, 1, 0.05f), V(-0.15f, 0, 1), "peace"),
+                    Arm(Anchor.Head, V(0.64f, -0.98f, 0.52f), V(0.3f, -1, 0.15f), V(0.22f, 1, 0.02f), V(-0.1f, 0, 1), "peace")),
             P("face_peace", "顔の横でピース", "かわいい", "かわいい SNS アイコン", "wink_r", "bust")
                 .Body(yaw: -12, head: V(2, 8, 11), spine: V(0, 0, 3))
-                .With(Down(), Arm(Anchor.Head, V(0.72f, -0.42f, 0.5f), V(0.55f, -1, 0.15f), V(-0.22f, 1, 0), V(0, 0, 1), "peace")),
+                .With(Down(), Arm(Anchor.Head, V(0.68f, -0.6f, 0.55f), V(0.35f, -1, 0.2f), V(-0.2f, 1, 0.05f), V(-0.15f, 0, 1), "peace")),
             P("one_peace", "片手ピース", "かわいい", "かわいい 元気 自然体", "big_smile", "waist")
                 .Body(yaw: 14, hips: V(0, 0, -5), chest: V(0, -6, 4), head: V(0, -6, -7))
                 .With(OnHip(), Arm(Anchor.Chest, V(0.5f, 0.12f, 0.5f), V(0.8f, -1, -0.1f), V(0.15f, 1, 0.1f), V(-0.1f, 0, 1), "peace"))
@@ -106,10 +108,10 @@ namespace Ymi.PhotoStudio
                 .Body(head: V(2, 0, 9), spine: V(3, 0, 0)).With(ChestHeart(), ChestHeart()),
             P("finger_heart", "指ハート", "かわいい", "かわいい SNS アイコン", "wink_l", "bust")
                 .Body(yaw: -16, head: V(2, 12, 8))
-                .With(Down(), Arm(Anchor.Chin, V(0.9f, -0.3f, 0.85f), V(0.6f, -1, 0.1f), V(-0.3f, 0.92f, 0.25f), V(-0.85f, -0.3f, -0.4f), "finger_heart")),
+                .With(Down(), Arm(Anchor.Chin, V(0.52f, -0.25f, 0.8f), V(0.4f, -1, 0.15f), V(-0.45f, 0.88f, 0.1f), V(-0.9f, -0.1f, 0.4f), "finger_heart")),
             P("cheek_one", "頬に手を添える", "かわいい", "かわいい 清楚 透明感 アイコン", "gentle", "bust")
                 .Body(yaw: 12, head: V(5, -6, 13), neck: V(0, 0, 4))
-                .With(Down(), Cheek()),
+                .With(Down(), Arm(Anchor.Head, V(0.6f, -0.9f, 0.4f), V(0.25f, -1, 0.25f), V(-0.3f, 0.95f, -0.08f), V(-1, 0, -0.35f), "cheek")),
             P("cheek_both", "両手で頬を包む", "かわいい", "かわいい 季節", "shy_smile", "bust")
                 .Body(spine: V(5, 0, 0), head: V(4, 0, 7)).With(Cheek(), Cheek()),
             P("cat_paws", "猫の手", "かわいい", "かわいい 元気 SNS", "cat", "bust")
@@ -128,20 +130,20 @@ namespace Ymi.PhotoStudio
                       Arm(Anchor.Chin, V(0.26f, -0.44f, 0.66f), V(0.55f, -1, 0.15f), V(-0.4f, 0.91f, -0.1f), V(-0.2f, 0, -1), "cheek")),
             P("sleeve_mouth", "袖で口元を隠す", "かわいい", "かわいい 清楚", "shy_smile", "bust")
                 .Body(yaw: -14, head: V(7, 8, 10))
-                .With(Down(), Arm(Anchor.Chin, V(0.12f, -0.22f, 0.8f), V(0.5f, -1, 0.2f), V(-0.62f, 0.75f, 0), V(-0.1f, 0, -1), "paw")),
+                .With(Down(), Arm(Anchor.Chin, V(0.12f, -0.08f, 0.76f), V(0.5f, -1, 0.2f), V(-0.62f, 0.75f, 0), V(-0.1f, 0, -1), "paw")),
             P("chin_frame", "あご乗せポーズ", "かわいい", "かわいい アイコン SNS", "sparkle", "bust")
                 .Body(spine: V(9, 0, 0), head: V(-4, 0, 8))
-                .With(Arm(Anchor.Chin, V(0.46f, -0.5f, 0.5f), V(0.5f, -1, 0.2f), V(0.45f, 0.88f, 0), V(-0.3f, 0.4f, -0.85f), "open"),
-                      Arm(Anchor.Chin, V(0.46f, -0.5f, 0.5f), V(0.5f, -1, 0.2f), V(0.45f, 0.88f, 0), V(-0.3f, 0.4f, -0.85f), "open")),
+                .With(Arm(Anchor.Chin, V(0.24f, -0.54f, 0.52f), V(0.5f, -1, 0.2f), V(0.75f, 0.66f, 0), V(-0.35f, 0.9f, -0.25f), "cheek"),
+                      Arm(Anchor.Chin, V(0.24f, -0.54f, 0.52f), V(0.5f, -1, 0.2f), V(0.75f, 0.66f, 0), V(-0.35f, 0.9f, -0.25f), "cheek")),
             P("shush", "内緒のポーズ", "かわいい", "かわいい かっこいい", "mischief", "bust")
                 .Body(yaw: 10, spine: V(5, 0, 0), head: V(3, -6, 9))
-                .With(Down(), Arm(Anchor.Chin, V(0.36f, -0.34f, 0.62f), V(0.5f, -1, 0.2f), V(-0.1f, 1, 0), V(-1, 0, -0.2f), "point")),
+                .With(Down(), Arm(Anchor.Chin, V(0.03f, -0.44f, 0.62f), V(0.5f, -1, 0.2f), V(-0.1f, 1, 0), V(-1, 0, -0.2f), "point")),
 
             // ---- クール ----
             P("arms_crossed", "腕組み", "クール", "かっこいい ダーク サイバー", "smug", "waist")
                 .Body(yaw: -18, chest: V(-3, 0, 0), head: V(3, 16, 4))
-                .With(Arm(Anchor.Chest, V(-0.2f, -0.12f, 0.36f), V(1, -0.5f, 0.1f), V(-1, 0.05f, -0.15f), V(0, 0.1f, -1), "relaxed"),
-                      Arm(Anchor.Chest, V(-0.18f, -0.2f, 0.4f), V(1, -0.5f, 0.1f), V(-1, 0.12f, -0.2f), V(0, -0.2f, -1), "relaxed"))
+                .With(Arm(Anchor.Chest, V(-0.2f, -0.12f, 0.36f), V(1, -0.5f, 0.1f), V(-0.7f, 0, -0.7f), V(0, 0.1f, -1), "hold"),
+                      Arm(Anchor.Chest, V(-0.18f, -0.2f, 0.4f), V(1, -0.5f, 0.1f), V(-0.7f, 0.1f, -0.7f), V(0, -0.2f, -1), "hold"))
                 .Legs(Weight(), Leg(0.08f, 0, 0.05f).Turn(14)),
             P("hand_on_hip", "腰に手を当てる", "クール", "かっこいい 元気 BOOTH", "smug", "thigh")
                 .Body(yaw: -20, hips: V(0, 0, 6), spine: V(0, 4, -5), head: V(-2, 16, -4), hipsOffset: V(0.05f, -0.01f, 0))
@@ -155,7 +157,7 @@ namespace Ymi.PhotoStudio
             P("chin_hand", "顎に手を添える", "クール", "かっこいい 日常", "cool", "bust")
                 .Body(yaw: -20, head: V(4, 16, -6))
                 .With(Arm(Anchor.Chest, V(-0.18f, -0.2f, 0.36f), V(1, -0.4f, 0), V(-1, 0, 0.05f), V(0, -1, 0), "relaxed"),
-                      Arm(Anchor.Chin, V(0.2f, -0.62f, 0.6f), V(0.25f, -1, 0.4f), V(-0.3f, 0.95f, 0), V(-0.5f, 0, -0.85f), "cheek")),
+                      Arm(Anchor.Chin, V(0.16f, -0.46f, 0.6f), V(0.25f, -1, 0.4f), V(-0.3f, 0.95f, 0), V(-0.5f, 0, -0.85f), "cheek")),
             P("pocket", "ポケットに手を", "クール", "かっこいい 自然体 エモい", "cool", "thigh")
                 .Body(yaw: 24, spine: V(2, -4, 3), head: V(5, -16, -7))
                 .With(Arm(Anchor.Waist, V(0.27f, -0.24f, 0.12f), V(0.9f, 0.1f, -0.6f), V(-0.2f, -0.95f, 0.2f), V(-0.8f, 0, -0.6f), "relaxed"),
@@ -173,43 +175,43 @@ namespace Ymi.PhotoStudio
                 .With(OnHip(), Arm(Anchor.Shoulder, V(-0.02f, -0.06f, 0.92f), V(0.7f, -1, -0.2f), V(-0.02f, 0.02f, 1), V(-0.4f, -0.9f, 0), "point")),
             P("hair_flip", "髪をかき上げる", "クール", "かっこいい エモい ダーク", "cool", "bust")
                 .Body(yaw: 16, chest: V(-4, 0, -3), head: V(-4, -10, -8))
-                .With(Down(), Arm(Anchor.Head, V(0.42f, 0.42f, 0.34f), V(1, -0.2f, 0.25f), V(-0.45f, 0.5f, -0.72f), V(-0.4f, -0.85f, -0.2f), "cheek")),
+                .With(Down(), Arm(Anchor.Head, V(0.42f, 0.28f, 0.3f), V(1, -0.2f, 0.25f), V(-0.45f, 0.5f, -0.72f), V(-0.4f, -0.85f, -0.2f), "cheek")),
 
             // ---- 座り ----
             P("chair_sit", "椅子に座る", "座り", "清楚 日常 BOOTH", "smile", "full")
-                .Body(yaw: -18, spine: V(1, 0, 0), head: V(2, 14, 6)).Seat(0.55f, "chair")
+                .Body(yaw: -52, spine: V(1, 0, 0), head: V(2, 14, 6)).Seat(0.55f, "chair")
                 .With(Arm(Anchor.Hips, V(0.12f, 0.02f, 0.5f), V(1, -0.1f, -0.5f), V(-0.4f, -0.35f, 0.85f), V(0, -1, 0), "relaxed"),
                       Arm(Anchor.Hips, V(0.06f, 0.07f, 0.52f), V(1, -0.1f, -0.5f), V(-0.55f, -0.3f, 0.78f), V(0, -1, 0), "relaxed"))
-                .Legs(SitLeg(-0.02f, 0.44f, -0.1f), SitLeg(0.0f, 0.4f, -0.1f)),
+                .Legs(SitLeg(0.05f, 0.4f, -0.16f), SitLeg(-0.06f, 0.44f, -0.16f)),
             P("sofa_relax", "ソファでくつろぐ", "座り", "日常 かわいい 自然体", "gentle", "full")
-                .Body(yaw: 14, spine: V(-7, 0, 3), chest: V(-4, 0, 3), neck: V(6, 0, 0), head: V(5, -12, 9)).Seat(0.46f, "sofa")
+                .Body(yaw: 46, spine: V(-7, 0, 3), chest: V(-4, 0, 3), neck: V(6, 0, 0), head: V(5, -12, 9)).Seat(0.46f, "sofa")
                 .With(Arm(Anchor.Hips, V(0.55f, 0.1f, -0.06f), V(0.8f, 0.1f, -0.8f), V(0.3f, -0.4f, 0.85f), V(0, -1, 0), "relaxed"),
                       Arm(Anchor.Hips, V(0.1f, 0.12f, 0.42f), V(1, -0.1f, -0.4f), V(-0.6f, -0.3f, 0.75f), V(0, -1, 0), "relaxed"))
-                .Legs(SitLeg(0.06f, 0.55f, -0.18f), SitLeg(-0.04f, 0.42f, -0.18f)),
+                .Legs(SitLeg(-0.06f, 0.5f, -0.16f), SitLeg(0.05f, 0.44f, -0.16f)),
             P("floor_sit", "床に座る", "座り", "かわいい 日常 自然体", "smile", "full")
-                .Body(yaw: -14, spine: V(-6, 0, 0), head: V(5, 10, 10)).Seat(0.02f, null)
-                .With(Arm(Anchor.Hips, V(0.42f, -0.16f, -0.3f), V(0.6f, 0, -1), V(0.5f, -0.2f, -0.85f), V(0, -1, 0), "flat"),
-                      Arm(Anchor.Hips, V(0.42f, -0.16f, -0.3f), V(0.6f, 0, -1), V(0.5f, -0.2f, -0.85f), V(0, -1, 0), "flat"))
-                .Legs(Leg(-0.04f, 0, 0.66f).Knee(0, 1, 0.3f), Leg(-0.06f, 0, 0.8f).Knee(0, 1, 0.3f)),
+                .Body(yaw: -88, spine: V(-6, 0, 0), head: V(5, 58, 10)).Seat(0.07f, null)
+                .With(Arm(Anchor.Hips, V(0.42f, -0.12f, -0.3f), V(0.6f, 0, -1), V(0.5f, -0.2f, -0.85f), V(0, -1, 0), "flat"),
+                      Arm(Anchor.Hips, V(0.42f, -0.12f, -0.3f), V(0.6f, 0, -1), V(0.5f, -0.2f, -0.85f), V(0, -1, 0), "flat"))
+                .Legs(Leg(-0.08f, 0, 0.6f).Knee(-0.1f, 1, 0.3f), Leg(-0.08f, 0, 0.72f).Knee(-0.1f, 1, 0.3f)),
             P("knees_hug", "体育座り", "座り", "かわいい エモい 日常", "serene", "full")
-                .Body(yaw: 34, spine: V(8, 0, 0), chest: V(8, 0, 0), neck: V(-6, 0, 0), head: V(-2, -20, 12)).Seat(0.02f, null)
-                .With(Arm(Anchor.Hips, V(-0.06f, 0.3f, 0.8f), V(1, -0.2f, 0), V(-0.9f, -0.1f, 0.4f), V(0, 0, -1), "relaxed"),
-                      Arm(Anchor.Hips, V(-0.04f, 0.22f, 0.82f), V(1, -0.2f, 0), V(-0.9f, -0.1f, 0.4f), V(0, 0, -1), "relaxed"))
+                .Body(yaw: 92, spine: V(8, 0, 0), chest: V(8, 0, 0), neck: V(-6, 0, 0), head: V(-2, -62, 12)).Seat(0.07f, null)
+                .With(Arm(Anchor.Hips, V(-0.06f, 0.22f, 0.66f), V(1, -0.2f, 0), V(-0.9f, -0.1f, 0.4f), V(0, 0, -1), "relaxed"),
+                      Arm(Anchor.Hips, V(-0.04f, 0.14f, 0.68f), V(1, -0.2f, 0), V(-0.9f, -0.1f, 0.4f), V(0, 0, -1), "relaxed"))
                 .Legs(Leg(-0.03f, 0, 0.36f).Knee(0, 1, 0.45f), Leg(-0.03f, 0, 0.36f).Knee(0, 1, 0.45f)),
             P("side_sit", "横座り", "座り", "清楚 かわいい", "gentle", "full")
-                .Body(yaw: -10, hips: V(0, 0, 8), spine: V(0, 0, -6), chest: V(0, 0, -4), head: V(4, 10, 8)).Seat(0.02f, null)
+                .Body(yaw: -10, hips: V(0, 0, 8), spine: V(0, 0, -6), chest: V(0, 0, -4), head: V(4, 10, 8)).Seat(0.07f, null)
                 .With(FrontClasp(0.02f), Arm(Anchor.Hips, V(0.52f, -0.17f, 0.04f), V(0.8f, 0, -0.6f), V(0.8f, -0.2f, 0.4f), V(0, -1, 0), "flat"))
                 .Legs(Leg(0.3f, 0.02f, -0.1f).Knee(-0.6f, 0, 1).Turn(30, 30), Leg(-0.62f, 0.03f, -0.06f).Knee(0.7f, 0, 1).Turn(-60, 30)),
             P("chin_rest", "頬杖", "座り", "日常 エモい かわいい", "serene", "waist")
                 .Body(spine: V(12, 0, 0), chest: V(10, 0, 0), neck: V(-10, 0, 0), head: V(-6, -8, 13)).Seat(0.55f, "table")
-                .With(Arm(Anchor.Chin, V(0.36f, -0.56f, 0.52f), V(0.3f, -1, 0.55f), V(-0.12f, 1, -0.15f), V(-0.6f, 0.3f, -0.75f), "cheek"),
-                      Arm(Anchor.Chin, V(0.36f, -0.56f, 0.52f), V(0.3f, -1, 0.55f), V(-0.12f, 1, -0.15f), V(-0.6f, 0.3f, -0.75f), "cheek"))
-                .Legs(SitLeg(-0.02f, 0.4f), SitLeg(-0.02f, 0.4f)),
+                .With(Arm(Anchor.Chin, V(0.38f, -0.5f, 0.52f), V(0.3f, -1, 0.55f), V(-0.12f, 1, -0.15f), V(-0.6f, 0.3f, -0.75f), "cheek"),
+                      Arm(Anchor.Chin, V(0.38f, -0.5f, 0.52f), V(0.3f, -1, 0.55f), V(-0.12f, 1, -0.15f), V(-0.6f, 0.3f, -0.75f), "cheek"))
+                .Legs(SitLeg(-0.01f, 0.4f, -0.14f), SitLeg(-0.01f, 0.4f, -0.14f)),
             P("desk_nap", "机に伏せる", "座り", "日常 エモい", "sleepy", "waist")
                 .Body(spine: V(17, 0, 0), chest: V(14, 0, 4), neck: V(-10, 0, 6), head: V(-12, 0, 24)).Seat(0.5f, "table")
                 .With(Arm(Anchor.Chin, V(-0.3f, -1.05f, 0.55f), V(1, -0.2f, 0.3f), V(-1, 0, 0.15f), V(0, -1, 0), "relaxed"),
                       Arm(Anchor.Chin, V(-0.2f, -1.2f, 0.75f), V(1, -0.2f, 0.3f), V(-1, 0, 0.1f), V(0, -1, 0), "relaxed"))
-                .Legs(SitLeg(-0.02f, 0.36f), SitLeg(-0.02f, 0.36f)),
+                .Legs(SitLeg(-0.01f, 0.36f, -0.14f), SitLeg(-0.01f, 0.36f, -0.14f)),
             P("stool_side", "スツールに腰掛ける", "座り", "かっこいい 清楚 BOOTH", "cool", "full")
                 .Body(yaw: 42, spine: V(-2, -8, 0), head: V(2, -26, -5)).Seat(0.66f, "stool")
                 .With(Arm(Anchor.Hips, V(0.34f, -0.05f, -0.05f), V(1, 0, -0.5f), V(0, -0.5f, 0.85f), V(0, -1, 0), "relaxed"),
@@ -267,7 +269,7 @@ namespace Ymi.PhotoStudio
             P("skip", "スキップ", "動き", "元気 かわいい", "closed_smile", "full")
                 .Body(yaw: -28, chest: V(-4, 6, 4), head: V(-2, 20, 10))
                 .With(Sway(0.62f), Arm(Anchor.Shoulder, V(0.4f, -0.4f, 0.55f), V(0.6f, -0.8f, -0.3f), V(0.2f, 0.4f, 0.9f), V(0, -1, 0), "relaxed"))
-                .Legs(Leg(0, 0.05f, 0.02f).Turn(8, 20), Leg(0.02f, 0.36f, 0.18f).Knee(0.15f, 0, 1).Turn(14, 30)).Lift(0.08f),
+                .Legs(Leg(0, 0.05f, 0.02f).Turn(8, 20), Leg(-0.02f, 0.3f, -0.26f).Knee(-0.05f, 0, 1).Turn(10, 45)).Lift(0.08f),
             P("turn", "ターン", "動き", "元気 透明感 幻想的", "gentle", "full")
                 .Body(yaw: -58, spine: V(0, 16, -3), chest: V(-3, 14, -3), neck: V(0, 14, 0), head: V(0, 16, 9))
                 .With(Sway(0.66f), Sway(0.5f))
@@ -281,16 +283,23 @@ namespace Ymi.PhotoStudio
                       Arm(Anchor.Head, V(0.82f, -0.5f, 0.1f), V(0.7f, -1, 0.2f), V(-0.3f, 0.8f, -0.5f), V(-1, 0, -0.1f), "cheek"))
                 .Legs(Weight(), Relaxed()),
             P("float", "浮遊", "動き", "幻想的 夢 透明感", "serene", "full")
-                .Body(yaw: -20, spine: V(-4, 0, 5), chest: V(-8, 0, 4), head: V(-10, 14, 12))
+                .Body(yaw: -20, spine: V(2, 0, 5), chest: V(-6, 0, 4), head: V(-10, 14, 12))
                 .With(Arm(Anchor.Shoulder, V(0.7f, -0.55f, 0.18f), V(0.3f, -0.3f, -1), V(0.8f, -0.4f, 0.2f), V(0, 1, 0.2f), "relaxed"),
                       Arm(Anchor.Shoulder, V(0.5f, -0.25f, 0.55f), V(0.6f, -1, -0.2f), V(0.3f, 0.35f, 0.9f), V(0, 1, 0), "relaxed"))
-                .Legs(Leg(0.0f, 0.14f, -0.1f).Turn(6, 40), Leg(0.02f, 0.34f, -0.02f).Turn(8, 40)).Lift(0.22f),
+                .Legs(Leg(-0.04f, 0.12f, -0.16f).Turn(6, 40), Leg(-0.04f, 0.28f, -0.22f).Turn(8, 40)).Lift(0.06f),
         };
 
         static PoseDef Lift(this PoseDef p, float lift) { p.lift = lift; return p; }
 
         static List<PoseDef> all;
         public static List<PoseDef> All => all ?? (all = Build());
-        public static PoseDef Get(string id) => All.FirstOrDefault(p => p.id == id) ?? DuoPart(id) ?? All[0];
+        public static PoseDef Get(string id) => id == MotionBase ? motionBase ?? (motionBase = BuildMotionBase()) : All.FirstOrDefault(p => p.id == id) ?? DuoPart(id) ?? All[0];
+
+        /// <summary>動画モーションの土台になる立ち姿。写真の立ち姿を直しても動きが変わらないように分けてある。一覧には出さない。</summary>
+        public const string MotionBase = "stand_base";
+        static PoseDef motionBase;
+        static PoseDef BuildMotionBase() =>
+            P(MotionBase, "立ち姿(動き用)", "自然体", "自然体", "smile", "full")
+                .Body(yaw: -8, head: V(0, 6, 3)).With(Down(), Down()).Legs(Weight(), Relaxed());
     }
 }

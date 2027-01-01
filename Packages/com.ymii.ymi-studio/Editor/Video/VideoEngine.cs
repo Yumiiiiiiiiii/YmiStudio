@@ -154,9 +154,9 @@ namespace Ymi.PhotoStudio
             BoneSnapshot neutral = null;
             if (clip.strength < 0.999f || clip.parts != "all")
             {
-                state.poseId = "natural_stand";
+                state.poseId = PoseLibrary.MotionBase;
                 state.mirror = clip.mirror;
-                PoseSolver.Apply(rig, state, PoseLibrary.Get("natural_stand"));
+                PoseSolver.Apply(rig, state, PoseLibrary.Get(PoseLibrary.MotionBase));
                 neutral = BoneSnapshot.Take(rig);
             }
             state.mirror = clip.mirror;
@@ -167,15 +167,15 @@ namespace Ymi.PhotoStudio
                     break;
                 case "anim":
                     state.poseId = "clip"; state.clipPath = clip.id; state.clipTime = (float)time;
-                    PoseSolver.Apply(rig, state, PoseLibrary.Get("natural_stand"));
+                    PoseSolver.Apply(rig, state, PoseLibrary.Get(PoseLibrary.MotionBase));
                     break;
                 case Mmd.MmdPlayer.PoseId:
                     state.poseId = Mmd.MmdPlayer.PoseId; state.clipPath = clip.id; state.clipTime = (float)time; state.mmd = clip.mmd;
-                    PoseSolver.Apply(rig, state, PoseLibrary.Get("natural_stand"));
+                    PoseSolver.Apply(rig, state, PoseLibrary.Get(PoseLibrary.MotionBase));
                     break;
                 case "user":
                     state.poseId = "user"; state.userPose = clip.userPose;
-                    PoseSolver.Apply(rig, state, PoseLibrary.Get("natural_stand"));
+                    PoseSolver.Apply(rig, state, PoseLibrary.Get(PoseLibrary.MotionBase));
                     break;
                 default:
                     state.poseId = clip.id;
@@ -224,6 +224,13 @@ namespace Ymi.PhotoStudio
             // MMDモーションには呼吸や揺れが含まれるので、自動の動きは重ねない
             if (k <= 0 || Info.current[actor].clip?.kind == Mmd.MmdPlayer.PoseId) return;
             var root = rig.Root.transform;
+            // 演技モーションは呼吸・肩・揺れ・首を自分で持つので、二重にしない
+            var performed = Info.current[actor].clip?.kind == "motion" && MotionLibrary.Get(Info.current[actor].clip.id).perform != null;
+            if (performed)
+            {
+                auto = JsonUtility.FromJson<AutoMotion>(JsonUtility.ToJson(auto));
+                auto.breath = auto.shoulders = auto.sway = auto.head = auto.fingers = false;
+            }
             void Turn(HumanBodyBones bone, Vector3 axis, float degrees)
             {
                 var t = rig.Bone(bone);

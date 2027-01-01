@@ -5,6 +5,10 @@ description: Ymi Studio MCP でアバターの動画(カメラワーク、キー
 
 # 動画制作
 
+体の動きは関節を1つずつ打たず、まず内蔵モーションを使う(`motion_list` の performed=true は作り込んだ演技)。
+「手を振ってから髪を触る」などは `motion_sequence items=["idle:3","tilt","wave_hand","hair_touch","peace","idle:3"] confirm=true`。
+詳しくは `ymi-animation-director` スキル。
+
 1. `video_new seconds=… width=… height=… confirm=true`(今の写真の状態が出発点。今の動画は置き換わる)
 2. キーを打つ: `timeline_add_keyframe target=camera0 channel=…`。位置など3値の項目は `vector`、1値は `value`、表情などは `text`。
 3. `timeline_get` で長さとトラックを確認する。

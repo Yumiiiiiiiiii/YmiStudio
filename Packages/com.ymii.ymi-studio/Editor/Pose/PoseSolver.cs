@@ -356,9 +356,10 @@ namespace Ymi.PhotoStudio
                 hand.rotation = target;
             }
 
-            public void Shape(AvatarRig rig, bool right, string presetId)
+            public void Shape(AvatarRig rig, bool right, string presetId) => Shape(rig, right, HandPresets.Get(presetId));
+
+            public void Shape(AvatarRig rig, bool right, HandPreset preset)
             {
-                var preset = HandPresets.Get(presetId);
                 for (int f = 0; f < 5; f++)
                 {
                     var chain = Chain(rig, right, f);

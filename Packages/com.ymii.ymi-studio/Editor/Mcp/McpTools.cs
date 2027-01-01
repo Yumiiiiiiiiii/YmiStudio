@@ -14,7 +14,7 @@ namespace Ymi.PhotoStudio.Mcp
     public static partial class McpTools
     {
         static List<Tool> all;
-        public static List<Tool> All => all ?? (all = Build());
+        public static List<Tool> All => all ?? (all = Build().Concat(MotionTools()).ToList());
 
         // ---- 引数の短い書き方 ----
         static Param S(string name, string description, bool required = false, params string[] options) =>
@@ -24,6 +24,7 @@ namespace Ymi.PhotoStudio.Mcp
         static Param I(string name, string description, double? min = null, double? max = null, bool required = false) =>
             new Param { name = name, type = "integer", description = description, min = min, max = max, required = required };
         static Param B(string name, string description) => new Param { name = name, type = "boolean", description = description };
+        static Param Strings(string name, string description, bool required = false) => new Param { name = name, type = "strings", description = description, required = required };
         static Param V(string name, string description) => new Param { name = name, type = "array", description = description };
         static readonly Param Actor = I("actor", "アバターの番号(0=1人目, 1=2人目)。既定 0", 0, 1);
 

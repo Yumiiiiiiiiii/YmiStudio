@@ -24,7 +24,16 @@ namespace Ymi.PhotoStudio.Mmd
         public static void Pose(AvatarRig rig, ActorState actor)
         {
             var motion = MmdLibrary.TryLoad(actor.clipPath);
+            // 指の初期姿勢の軸は、動かす前に測る
+            var hand = new PoseSolver.HandRest(rig);
             MmdRetarget.Apply(rig, motion, actor.mmd, actor.clipTime, actor.mirror, MmdMapping.Load(AvatarName(rig)));
+            if (motion == null || !motion.HasBones || !actor.mmd.relaxedHands) return;
+            // 指のキーが1つもない側は、伸びきった指のままにせず脱力した手にする
+            foreach (var right in new[] { false, true })
+            {
+                var side = right != actor.mirror ? "右" : "左";
+                if (!motion.bones.Keys.Any(k => k.StartsWith(side) && k.Contains("指"))) hand.Shape(rig, right, "relaxed");
+            }
         }
 
         /// <summary>本体・表情・リップの順。後のファイルが同じ名前のモーフを置き換える。</summary>

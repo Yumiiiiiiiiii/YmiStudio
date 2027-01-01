@@ -21,18 +21,32 @@ namespace Ymi.PhotoStudio
             if (Event.current.type == EventType.Layout) PruneSelection();
             HandleKeys();
             var top = new Rect(area.x, area.y, area.width, 24);
-            var timelineRect = new Rect(area.x, area.yMax - timelineHeight, area.width, timelineHeight);
+            // 低いウィンドウではタイムライン、狭いウィンドウでは左右のパネルを縮めてプレビューを残す
+            var timeline = Mathf.Clamp(area.height * 0.36f, 110, timelineHeight);
+            narrow = area.width < 760;
+            var leftWidth = narrow ? 0 : area.width < 1100 ? 192 : 230;
+            var rightWidth = narrow ? 0 : area.width < 1100 ? 220 : 290;
+            var timelineRect = new Rect(area.x, area.yMax - timeline, area.width, timeline);
             var middle = new Rect(area.x, top.yMax, area.width, Mathf.Max(100, timelineRect.y - top.yMax));
-            var left = new Rect(middle.x, middle.y, 230, middle.height);
-            var right = new Rect(middle.xMax - 290, middle.y, 290, middle.height);
+            var left = new Rect(middle.x, middle.y, leftWidth, middle.height);
+            var right = new Rect(middle.xMax - rightWidth, middle.y, rightWidth, middle.height);
             var center = new Rect(left.xMax, middle.y, Mathf.Max(100, right.x - left.xMax), middle.height);
+            // 狭いときは片方ずつプレビューの上に重ねる
+            if (narrow && drawer == 1) left = new Rect(middle.x, middle.y, Mathf.Min(230, middle.width), middle.height);
+            if (narrow && drawer == 2) right = new Rect(middle.xMax - Mathf.Min(290, middle.width), middle.y, Mathf.Min(290, middle.width), middle.height);
 
             TopBar(top);
-            Panel(left, LibraryPanel, ref libraryScroll);
-            Preview(center);
-            Panel(right, Inspector, ref inspectorScroll);
+            var covered = narrow && drawer != 0;
+            if (!covered) Preview(center);
+            if (left.width > 0) Panel(left, LibraryPanel, ref libraryScroll);
+            if (right.width > 0) Panel(right, Inspector, ref inspectorScroll);
+            if (covered) Preview(drawer == 1 ? new Rect(left.xMax, middle.y, Mathf.Max(0, middle.xMax - left.xMax), middle.height)
+                                             : new Rect(middle.x, middle.y, Mathf.Max(0, right.x - middle.x), middle.height));
             Timeline(timelineRect);
         }
+
+        bool narrow;
+        int drawer;     // 狭い画面で開いているパネル(1 = ライブラリ, 2 = 設定)
 
         static void Panel(Rect r, Action draw, ref Vector2 scroll)
         {
@@ -53,6 +67,11 @@ namespace Ymi.PhotoStudio
             GUILayout.BeginHorizontal();
             var w = GUILayout.ExpandWidth(false);
             if (GUILayout.Button("← 写真", EditorStyles.toolbarButton, w)) EditorApplication.delayCall += () => Window.SetVideoMode(false);
+            if (narrow)
+            {
+                if (GUILayout.Toggle(drawer == 1, "ライブラリ", EditorStyles.toolbarButton, w) != (drawer == 1)) drawer = drawer == 1 ? 0 : 1;
+                if (GUILayout.Toggle(drawer == 2, "設定", EditorStyles.toolbarButton, w) != (drawer == 2)) drawer = drawer == 2 ? 0 : 2;
+            }
             if (GUILayout.Button("写真の状態から新規", EditorStyles.toolbarButton, w)) NewFromPhoto();
             if (GUILayout.Button("保存", EditorStyles.toolbarButton, w)) EditorApplication.delayCall += () => Save();
             if (GUILayout.Button("読込", EditorStyles.toolbarButton, w)) EditorApplication.delayCall += () => Load();
@@ -372,8 +391,10 @@ namespace Ymi.PhotoStudio
 
         void Preview(Rect r)
         {
-            var bar = new Rect(r.x, r.yMax - 24, r.width, 24);
-            var view = new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 32);
+            if (r.width < 60) return;
+            var twoRows = r.width < 620;    // 狭いときは長さと速度を2段目へ
+            var bar = new Rect(r.x, r.yMax - (twoRows ? 46 : 24), r.width, twoRows ? 46 : 24);
+            var view = new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - (twoRows ? 54 : 32));
             EditorGUI.DrawRect(view, new Color(0.1f, 0.1f, 0.11f));
             if (preview != null)
             {
@@ -398,6 +419,7 @@ namespace Ymi.PhotoStudio
             var frame = EditorGUILayout.DelayedIntField(Frame, GUILayout.Width(48));
             if (frame != Frame) Seek(frame);
             GUILayout.Label("/" + Project.frames, GUILayout.Width(56));
+            if (twoRows) { GUILayout.FlexibleSpace(); GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
             var total = EditorGUILayout.DelayedFloatField((float)Project.Duration, GUILayout.Width(40));
             if (!Mathf.Approximately(total, (float)Project.Duration) && total > 0) Edit("duration", () => Project.frames = Mathf.Max(1, Project.Frame(total)));
             GUILayout.Label("秒", GUILayout.Width(16));

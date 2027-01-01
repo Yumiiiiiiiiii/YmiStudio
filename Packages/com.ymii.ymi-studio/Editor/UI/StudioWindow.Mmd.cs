@@ -255,6 +255,7 @@ namespace Ymi.PhotoStudio
             Controls.Toggle(p, "足を床より下げない", s.ground, v => Set(() => s.ground = v));
             Controls.Toggle(p, "手が胴・頭に入らないようにする", s.armAvoid, v => Set(() => s.armAvoid = v));
             Controls.Toggle(p, "肩・首の回り過ぎを抑える", s.limitJoints, v => Set(() => s.limitJoints = v));
+            Controls.Toggle(p, "指のキーがない手は力を抜く", s.relaxedHands, v => Set(() => s.relaxedHands = v));
             Controls.Slider(p, "腕を開く(度)", -15, 30, s.armSpread, 0, v => Set(() => s.armSpread = v));
             Controls.Slider(p, "移動量の倍率", 0.3f, 2f, s.motionScale, 1, v => Set(() => s.motionScale = v));
             Controls.Slider(p, "高さ補正(m)", -0.3f, 0.3f, s.height, 0, v => Set(() => s.height = v));
@@ -267,6 +268,8 @@ namespace Ymi.PhotoStudio
                 void Cam(string label, float min, float max2, float value, float reset, Action<float> set) =>
                     Controls.Slider(p, label, min, max2, value, reset, v => { set(v); ApplyMmdCamera(); });
                 Controls.Toggle(p, "VMDカメラを使う", mmdCamera.enabled, v => { mmdCamera.enabled = v; ApplyMmdCamera(); });
+                Controls.Toggle(p, "原作どおり(下の補正を使わない)", mmdCamera.mode == MmdCameraMode.Original,
+                    v => { mmdCamera.mode = v ? MmdCameraMode.Original : MmdCameraMode.Adjusted; ApplyMmdCamera(); });
                 Cam("高さ(m)", -1, 1, mmdCamera.height, 0, v => mmdCamera.height = v);
                 Cam("距離の倍率", 0.3f, 3, mmdCamera.distance, 1, v => mmdCamera.distance = v);
                 Cam("画角の倍率", 0.5f, 2, mmdCamera.fov, 1, v => mmdCamera.fov = v);
